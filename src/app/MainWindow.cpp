@@ -1,4 +1,7 @@
 #include "MainWindow.h"
+#include "BacklinksPanel.h"
+#include "GraphView.h"
+#include "SearchPanel.h"
 #include "noteditorpanel.h"
 
 #include <QCloseEvent>
@@ -12,14 +15,21 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(p3::NoteStore& store, const QString& libraryPath, QWidget* parent)
-    : QMainWindow(parent), m_store(store)
+    : MainWindow(store, libraryPath, SnapshotConsumers{}, parent)
+{
+}
+
+MainWindow::MainWindow(p3::NoteStore& store, const QString& libraryPath,
+                       SnapshotConsumers consumers, QWidget* parent)
+    : QMainWindow(parent), m_store(store), m_snapshot(consumers)
 {
     setWindowTitle(QStringLiteral("P3 知识库"));
-    resize(1040, 640);
-    setMinimumSize(840, 460);
+    resize(1160, 680);
+    setMinimumSize(1000, 460);
 
     auto* splitView = new QSplitter(Qt::Horizontal, this);
 
@@ -39,13 +49,25 @@ MainWindow::MainWindow(p3::NoteStore& store, const QString& libraryPath, QWidget
     actions->addWidget(m_saveButton);
     sidebarLayout->addLayout(actions);
 
-    m_noteList = new QListWidget(sidebar);
+    auto* sidebarTabs = new QTabWidget(sidebar);
+    sidebarTabs->setObjectName(QStringLiteral("libraryTabs"));
+    m_noteList = new QListWidget(sidebarTabs);
     m_noteList->setObjectName(QStringLiteral("noteList"));
-    sidebarLayout->addWidget(m_noteList);
+    m_searchPanel = new SearchPanel(sidebarTabs);
+    m_backlinks = new BacklinksPanel(sidebarTabs);
+    sidebarTabs->addTab(m_noteList, QStringLiteral("笔记"));
+    sidebarTabs->addTab(m_searchPanel, QStringLiteral("搜索"));
+    sidebarTabs->addTab(m_backlinks, QStringLiteral("反链"));
+    sidebarLayout->addWidget(sidebarTabs, 1);
 
-    auto* editorPanel = new NoteEditorPanel(splitView);
+    m_workspace = new QTabWidget(splitView);
+    m_workspace->setObjectName(QStringLiteral("noteWorkspace"));
+    auto* editorPanel = new NoteEditorPanel(m_workspace);
     m_editor = editorPanel;
     editorPanel->setEnabled(false);
+    m_graphView = new GraphView(m_workspace);
+    m_workspace->addTab(editorPanel, QStringLiteral("编辑"));
+    m_workspace->addTab(m_graphView, QStringLiteral("图谱"));
 
     connect(newNoteButton, &QPushButton::clicked, this, &MainWindow::createNote);
     connect(m_saveButton, &QPushButton::clicked, this, [this] { saveCurrentNote(); });
@@ -56,6 +78,14 @@ MainWindow::MainWindow(p3::NoteStore& store, const QString& libraryPath, QWidget
                 }
             });
 
+    connect(m_searchPanel, &SearchPanel::searchRequested, this, [this](const QString& query) {
+        m_searchQuery = query.trimmed();
+        updateSearchResults();
+    });
+    connect(m_searchPanel, &SearchPanel::openRequested, this, &MainWindow::openNote);
+    connect(m_backlinks, &BacklinksPanel::openRequested, this, &MainWindow::openNote);
+    connect(m_graphView, &GraphView::openRequested, this, &MainWindow::openNote);
+    connect(editorPanel, &NoteEditorPanel::linkActivated, this, &MainWindow::openWikiLink);
     connect(editorPanel, &NoteEditorPanel::previewRefreshed, this,
             [this](const QString& markdown) {
                 statusBar()->showMessage(
@@ -63,19 +93,25 @@ MainWindow::MainWindow(p3::NoteStore& store, const QString& libraryPath, QWidget
             });
 
     splitView->addWidget(sidebar);
-    splitView->addWidget(editorPanel);
+    splitView->addWidget(m_workspace);
     splitView->setChildrenCollapsible(false);
-    splitView->setSizes({220, 820});
+    splitView->setSizes({330, 830});
     splitView->setStretchFactor(1, 1);
     setCentralWidget(splitView);
 
-    statusBar()->showMessage(QStringLiteral("知识库目录：%1").arg(libraryPath));
-    reloadNoteList();
+    m_retryRefresh = new QPushButton(QStringLiteral("笔记数据未更新，点击重试"), this);
+    m_retryRefresh->setObjectName(QStringLiteral("retrySnapshotButton"));
+    statusBar()->addPermanentWidget(m_retryRefresh);
+    connect(m_retryRefresh, &QPushButton::clicked, this, [this] {
+        refreshSavedNotes(QStringLiteral("笔记数据已更新"), true);
+    });
+    refreshSavedNotes(QStringLiteral("知识库目录：%1").arg(libraryPath), true);
 }
 
 void MainWindow::openNote(const p3::NoteId& id)
 {
     if (id == m_openNoteId) {
+        m_workspace->setCurrentWidget(m_editor);
         return;
     }
 
@@ -93,7 +129,29 @@ void MainWindow::openNote(const p3::NoteId& id)
 
     displayNote(loaded.value);
     selectOpenNote();
-    statusBar()->showMessage(QStringLiteral("已打开《%1》").arg(m_openNoteId));
+    if (m_snapshot.isCurrent()) {
+        statusBar()->showMessage(QStringLiteral("已打开《%1》").arg(m_openNoteId));
+    }
+}
+
+void MainWindow::openWikiLink(const QString& title)
+{
+    if (!m_snapshot.isCurrent()) {
+        statusBar()->showMessage(QStringLiteral("笔记数据未更新，请重试后再打开双链。"));
+        return;
+    }
+
+    const auto target = title.trimmed().toCaseFolded();
+    for (const auto& note : m_snapshot.notes()) {
+        if (note.id.trimmed().toCaseFolded() == target) {
+            // Navigation may save the current note and replace the snapshot.
+            const p3::NoteId id = note.id;
+            openNote(id);
+            return;
+        }
+    }
+    reportError(QStringLiteral("双链目标缺失"),
+                {p3::StorageError::NotFound, QStringLiteral("找不到笔记《%1》。").arg(title)});
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
@@ -123,8 +181,7 @@ void MainWindow::createNote()
     }
 
     displayNote(note);
-    statusBar()->showMessage(QStringLiteral("已新建《%1》").arg(m_openNoteId));
-    reloadNoteList();
+    refreshSavedNotes(QStringLiteral("已新建《%1》").arg(m_openNoteId), true);
 }
 
 bool MainWindow::saveCurrentNote()
@@ -147,7 +204,8 @@ bool MainWindow::saveCurrentNote()
     }
 
     m_savedEditorText = text;
-    statusBar()->showMessage(QStringLiteral("已保存《%1》").arg(m_openNoteId));
+    // A body edit can be saved inside currentItemChanged. Keep the active list items alive.
+    refreshSavedNotes(QStringLiteral("已保存《%1》").arg(m_openNoteId), false);
     return true;
 }
 
@@ -180,19 +238,52 @@ void MainWindow::displayNote(const p3::Note& note)
     m_savedEditorText = m_editor->markdown();
     m_editor->setEnabled(true);
     m_saveButton->setEnabled(true);
+    m_workspace->setCurrentWidget(m_editor);
+    updateBacklinks();
+}
+
+void MainWindow::updateSearchResults()
+{
+    if (m_searchQuery.isEmpty()) {
+        return;
+    }
+    const auto result = m_snapshot.search(m_searchQuery);
+    if (result.ok()) {
+        m_searchPanel->setResults(result.value);
+    } else {
+        m_searchPanel->showError(result.status.message);
+    }
+}
+
+void MainWindow::updateBacklinks()
+{
+    m_backlinks->setBacklinks(m_openNoteId,
+                             m_snapshot.isCurrent() ? m_snapshot.graph() : p3::LinkGraph{});
+}
+
+void MainWindow::refreshSavedNotes(const QString& successMessage, bool reloadList)
+{
+    const auto status = m_snapshot.refresh(m_store);
+    m_graphView->setGraph(status.ok() ? m_snapshot.graph() : p3::LinkGraph{});
+    updateBacklinks();
+    updateSearchResults();
+    if (reloadList) {
+        reloadNoteList();
+    }
+    m_retryRefresh->setVisible(!m_snapshot.isCurrent());
+    m_retryRefresh->setToolTip(status.message);
+    if (status.ok()) {
+        statusBar()->showMessage(successMessage);
+    } else {
+        statusBar()->showMessage(QStringLiteral("%1。刷新失败，%2").arg(successMessage, status.message));
+    }
 }
 
 void MainWindow::reloadNoteList()
 {
-    const auto result = m_store.listNotes();
-    if (!result.ok()) {
-        reportError(QStringLiteral("读取笔记列表失败"), result.status);
-        return;
-    }
-
     const QSignalBlocker blocker(m_noteList);
     m_noteList->clear();
-    for (const auto& summary : result.value) {
+    for (const auto& summary : m_snapshot.catalog()) {
         auto* item = new QListWidgetItem(summary.title, m_noteList);
         item->setData(Qt::UserRole, summary.id);
     }

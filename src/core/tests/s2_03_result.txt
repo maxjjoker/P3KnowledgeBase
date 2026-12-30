@@ -1,0 +1,22 @@
+********* Start testing of TestNoteGraphBuilder *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : TestNoteGraphBuilder::initTestCase()
+QINFO  : TestNoteGraphBuilder::sprint2Fixtures() 节点: Qt入门 | 事件循环 | 信号槽
+QINFO  : TestNoteGraphBuilder::sprint2Fixtures() 边: Qt入门->事件循环 | Qt入门->信号槽 | 信号槽->事件循环
+QINFO  : TestNoteGraphBuilder::sprint2Fixtures() 缺页: Qt入门 -> 待补笔记
+QINFO  : TestNoteGraphBuilder::sprint2Fixtures() 《事件循环》反链: Qt入门 | 信号槽
+PASS   : TestNoteGraphBuilder::sprint2Fixtures()
+QINFO  : TestNoteGraphBuilder::emptyLibrary() 空库: 节点 <空> 边 <空> 缺页 <空>
+PASS   : TestNoteGraphBuilder::emptyLibrary()
+QINFO  : TestNoteGraphBuilder::isolatedNote() 孤立笔记: 节点 孤立 边 <空>
+PASS   : TestNoteGraphBuilder::isolatedNote()
+QINFO  : TestNoteGraphBuilder::mutualAndSelfReferences() 互相引用与自引用: 边 A->B | A->A | B->A
+PASS   : TestNoteGraphBuilder::mutualAndSelfReferences()
+QINFO  : TestNoteGraphBuilder::caseFoldedMatchingAndDuplicateTargets() 大小写不同: 边 Qt入门->事件循环 | 事件循环->Qt入门 缺页 事件循环 -> 缺页X
+PASS   : TestNoteGraphBuilder::caseFoldedMatchingAndDuplicateTargets()
+QINFO  : TestNoteGraphBuilder::rebuildAfterRemovingLinks() 移除 [[事件循环]] 后: 边 Qt入门->信号槽 | 信号槽->事件循环 缺页 Qt入门 -> 待补笔记 《事件循环》反链 信号槽
+QINFO  : TestNoteGraphBuilder::rebuildAfterRemovingLinks() 移除《Qt入门》全部链接后: 边 信号槽->事件循环 缺页 <空>
+PASS   : TestNoteGraphBuilder::rebuildAfterRemovingLinks()
+PASS   : TestNoteGraphBuilder::cleanupTestCase()
+Totals: 8 passed, 0 failed, 0 skipped, 0 blacklisted, 12ms
+********* Finished testing of TestNoteGraphBuilder *********

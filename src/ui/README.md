@@ -1,5 +1,7 @@
 # P3 知识库 · B / S1-02：Markdown 编辑与预览面板
 
+> **第二轮入口**：`sprint2-高傲凌` 分支在本文件之后新增 SearchPanel、预览双链 linkActivated、BacklinksPanel、GraphView；接口与接线见 [README_Sprint2.md](README_Sprint2.md)，测试与截图见 [acceptance/B_Sprint2_Report.md](acceptance/B_Sprint2_Report.md)。以下为第一轮原始说明，仍有效。
+
 这是 **B（编辑预览与图谱界面）** 第一轮 `S1-02` 的独立交付模块，已按 A 在 9:31 发到四人小群的基线对齐：
 
 - 基线包：`P3KnowledgeBase.zip`（SHA-256 `C30788EB973CAE43C9F84AD96201D56DBDA4B3D8471983DD7331A65CB89AC95D`）

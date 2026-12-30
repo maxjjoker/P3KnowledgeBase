@@ -1,5 +1,6 @@
 #include "noteditorpanel.h"
 
+#include <QColor>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFrame>
@@ -11,9 +12,11 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStyle>
+#include <QTextCharFormat>
 #include <QTextBrowser>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QUrl>
 #include <QVBoxLayout>
 
 namespace {
@@ -115,6 +118,54 @@ QSplitter::handle {
     background-color: transparent;
 }
 )QSS";
+
+// 在渲染后的纯文本上直接给 [[目标]] 加锚点，原文里的方括号保持可见。
+// 扫描规则与 p3::MarkdownLinkExtractor 对齐；不负责解析真实 ID。
+void decoratePreviewLinks(QTextDocument *document, QHash<QString, QString> *targets)
+{
+    targets->clear();
+    const QString text = document->toPlainText();
+    int searchFrom = 0;
+    while (searchFrom < text.size()) {
+        const int open = text.indexOf(QStringLiteral("[["), searchFrom);
+        if (open < 0) {
+            break;
+        }
+        const int close = text.indexOf(QStringLiteral("]]"), open + 2);
+        if (close < 0) {
+            break;
+        }
+        const int nested = text.indexOf(QStringLiteral("[["), open + 2);
+        if (nested >= 0 && nested < close) {
+            searchFrom = nested;
+            continue;
+        }
+
+        const QString raw = text.mid(open + 2, close - (open + 2));
+        const QString title = raw.trimmed();
+        const bool valid = !title.isEmpty()
+            && !raw.contains(QLatin1Char('['))
+            && !raw.contains(QLatin1Char(']'))
+            && !raw.contains(QLatin1Char('\n'))
+            && !raw.contains(QLatin1Char('\r'));
+        if (valid) {
+            const QString href = QStringLiteral("p3link://note/%1").arg(targets->size());
+            targets->insert(href, title);
+
+            QTextCursor cursor(document);
+            cursor.setPosition(open);
+            cursor.setPosition(close + 2, QTextCursor::KeepAnchor);
+            QTextCharFormat format = cursor.charFormat();
+            format.setAnchor(true);
+            format.setAnchorHref(href);
+            format.setForeground(QColor(0x1D, 0x4E, 0xD8));
+            format.setFontUnderline(true);
+            format.setFontWeight(QFont::DemiBold);
+            cursor.mergeCharFormat(format);
+        }
+        searchFrom = close + 2;
+    }
+}
 
 } // namespace
 
@@ -225,6 +276,8 @@ NoteEditorPanel::NoteEditorPanel(QWidget *parent)
             this, &NoteEditorPanel::handleEditorTextChanged);
     connect(m_refreshButton, &QPushButton::clicked,
             this, &NoteEditorPanel::refreshPreview);
+    connect(m_preview, &QTextBrowser::anchorClicked,
+            this, &NoteEditorPanel::handlePreviewLink);
 
     updatePreviewState();
 }
@@ -253,6 +306,7 @@ void NoteEditorPanel::setMarkdown(const QString &markdown)
     m_preview->clear();
     m_previewValid = false;
     m_renderedMarkdown.clear();
+    m_linkTargets.clear();
     updatePreviewState();
 }
 
@@ -262,6 +316,7 @@ void NoteEditorPanel::refreshPreview()
     m_loadedDocument = true;
 
     m_preview->document()->setMarkdown(source, QTextDocument::MarkdownDialectGitHub);
+    decoratePreviewLinks(m_preview->document(), &m_linkTargets);
     m_preview->moveCursor(QTextCursor::Start);
     m_preview->verticalScrollBar()->setValue(0);
 
@@ -269,6 +324,16 @@ void NoteEditorPanel::refreshPreview()
     m_previewValid = true;
     updatePreviewState();
     emit previewRefreshed(source);
+}
+
+void NoteEditorPanel::handlePreviewLink(const QUrl &url)
+{
+    const auto it = m_linkTargets.constFind(url.toString());
+    if (it != m_linkTargets.cend()) {
+        // 用局部副本发射：槽函数可能立即刷新预览并清空 m_linkTargets。
+        const QString title = it.value();
+        emit linkActivated(title);
+    }
 }
 
 void NoteEditorPanel::handleEditorTextChanged()

@@ -1,0 +1,23 @@
+********* Start testing of SnapshotTests *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : SnapshotTests::initTestCase()
+QWARN  : SnapshotTests::emptyLibraryCreatePreviewAndSave() QFontDatabase: Cannot find font directory D:/Qt/6.8.3/mingw_64/lib/fonts.
+Note that Qt no longer ships fonts. Deploy some (from https://dejavu-fonts.github.io/ for example) or switch to fontconfig.
+QWARN  : SnapshotTests::emptyLibraryCreatePreviewAndSave() This plugin does not support propagateSizeHints()
+QWARN  : SnapshotTests::emptyLibraryCreatePreviewAndSave() This plugin does not support propagateSizeHints()
+PASS   : SnapshotTests::emptyLibraryCreatePreviewAndSave()
+PASS   : SnapshotTests::threeNotesUseCanonicalIdsAndIdenticalBodies()
+PASS   : SnapshotTests::realGraphFollowsSavedNotes()
+PASS   : SnapshotTests::readAndIndexFailuresPreserveLastCompleteSnapshot()
+QWARN  : SnapshotTests::cancelledSwitchAndFailedSaveKeepDraft() This plugin does not support propagateSizeHints()
+QWARN  : SnapshotTests::cancelledSwitchAndFailedSaveKeepDraft() This plugin does not support propagateSizeHints()
+QWARN  : SnapshotTests::cancelledSwitchAndFailedSaveKeepDraft() This plugin does not support propagateSizeHints()
+PASS   : SnapshotTests::cancelledSwitchAndFailedSaveKeepDraft()
+PASS   : SnapshotTests::savedFileSurvivesPartialReadAndUiRetry()
+QWARN  : SnapshotTests::linkedPanelsNavigateAndFollowSavedUpdates() This plugin does not support propagateSizeHints()
+QWARN  : SnapshotTests::linkedPanelsNavigateAndFollowSavedUpdates() This plugin does not support propagateSizeHints()
+PASS   : SnapshotTests::linkedPanelsNavigateAndFollowSavedUpdates()
+PASS   : SnapshotTests::failedRefreshClearsPanelsUntilRetry()
+PASS   : SnapshotTests::cleanupTestCase()
+Totals: 10 passed, 0 failed, 0 skipped, 0 blacklisted, 156ms
+********* Finished testing of SnapshotTests *********

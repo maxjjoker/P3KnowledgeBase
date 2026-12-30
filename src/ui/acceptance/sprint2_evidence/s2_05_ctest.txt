@@ -1,0 +1,7 @@
+Test project D:/P3KnowledgeBase_s2_build
+    Start 1: S2-05-Snapshot
+1/1 Test #1: S2-05-Snapshot ...................   Passed    0.32 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.33 sec

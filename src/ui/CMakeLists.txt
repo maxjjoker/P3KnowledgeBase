@@ -1,6 +1,12 @@
 add_library(p3_ui STATIC
     noteditorpanel.h
     noteditorpanel.cpp
+    SearchPanel.h
+    SearchPanel.cpp
+    BacklinksPanel.h
+    BacklinksPanel.cpp
+    GraphView.h
+    GraphView.cpp
 )
 
 target_include_directories(p3_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

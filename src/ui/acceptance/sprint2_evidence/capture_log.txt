@@ -1,0 +1,8 @@
+saved 01_search_panel.png 700x898
+saved 02_open_from_search.png 2920x1760
+saved 03_link_event_loop_backlinks_graph.png 2920x1760
+saved 04_backlinks_panel.png 700x600
+saved 05_backlink_returns_qt_intro.png 2920x1760
+saved 06_graph_node_click_signal_slot.png 2920x1760
+saved 07_graph_panel.png 2108x696
+saved 08_graph_isolated_note.png 2108x696

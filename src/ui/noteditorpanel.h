@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QHash>
 #include <p3/Contracts.h>
 
 class QLabel;
@@ -8,6 +9,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QSplitter;
 class QTextBrowser;
+class QUrl;
 
 /*!
  * \brief 可嵌入的 Markdown 编辑与预览面板（P3 / B / S1-02）。
@@ -47,10 +49,17 @@ signals:
     /*! 预览完成；参数是渲染时的完整当前正文，供主程序保存或编排。 */
     void previewRefreshed(const QString &markdown);
 
+    /*!
+     * S2-07：点击预览中的 [[双链]] 时发出，参数为去掉首尾空白后的原始目标标题。
+     * B 不解析真实 ID、不判断缺页，由 A 的 openNote(id) 统一处理提示与未保存确认。
+     */
+    void linkActivated(const QString &title);
+
 private slots:
     void handleEditorTextChanged();
 
 private:
+    void handlePreviewLink(const QUrl &url);
     void updatePreviewState();
 
     QSplitter *m_splitter = nullptr;
@@ -62,4 +71,5 @@ private:
     bool m_loadedDocument = false;
     bool m_previewValid = false;
     QString m_renderedMarkdown;
+    QHash<QString, QString> m_linkTargets;
 };

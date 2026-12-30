@@ -1,3 +1,39 @@
+# P3 第二轮接口草案
+
+首批任务见 [Tasks.md](Tasks.md)。`include/p3/Contracts.h` 继续定义第一轮的 Note、NoteId、NoteStore 和 NoteNavigator。第二轮新增类型与服务接口见 [Sprint2.h](include/p3/Sprint2.h)。以下内容供全组确认。
+
+## A 统一提供输入
+
+由 A 读取当前库全部已保存的笔记，用同一个 `QList<Note>` 调用 C 的 `build` 和 D 的 `rebuild`。首版在启动、新建成功、修改保存成功后全量重建。预览、输入和保存失败均不更新索引。派生数据刷新失败时，已有文件仍算保存成功，界面提示刷新失败，避免把旧结果当作最新结果。
+
+## B 搜索面板
+
+`src/ui/SearchPanel.h` 声明全局类 `SearchPanel : public QWidget`，提供 `explicit SearchPanel(QWidget* parent = nullptr)`。用户按回车或点击搜索仅发出一次查询。清空输入时清除旧结果，A 同时清空当前查询。以下为需要实现的成员。
+
+```cpp
+public:
+    void setResults(const QList<p3::SearchHit>& hits);
+signals:
+    void searchRequested(const QString& query);
+    void openRequested(const p3::NoteId& id);
+```
+
+A 把查询交给 D，成功后调用 `setResults`，失败时清空结果并显示错误。所有有效跳转由 A 通过现有 `openNote(id)` 处理，其未保存修改提示适用于列表、搜索、反链和图谱。第二批 B 在 `NoteEditorPanel` 增加信号 `void linkActivated(const QString& title)`，从预览发出原始目标标题，由 A 解析为真实 ID 或提示缺页。只有已保存内容进入关系图。
+
+## C 关系图
+
+`p3::NoteGraphBuilder` 默认构造，继承 `p3::LinkGraphBuilder`。每条笔记对应一个节点，节点保留输入顺序。`edges` 以来源和目标的真实 ID 表示有向边。反向链接通过筛选 `targetId` 等于当前 ID 的边得到。`missing` 记录来源 ID 和原始目标标题。按输入顺序处理笔记，按正文首次出现顺序处理链接。自引用保留一条自环，循环引用按两个方向分别记边。
+
+`tests/fixtures/sprint2` 的有效边为「Qt入门 → 事件循环」「Qt入门 → 信号槽」「信号槽 → 事件循环」。缺页为「Qt入门 → 待补笔记」。缺页不进入节点和有效边。
+
+## D 搜索索引
+
+`p3::SqliteSearchIndex` 默认构造，继承 `p3::SearchIndex`。先调用 `rebuild(notes)`，再调用 `search(query)`。标题和正文均按去首尾空白的查询词做不区分大小写的字面子串匹配。空查询和无命中返回成功的空列表。标题命中优先，同组按折叠后的 ID 升序，每篇只返回一项。正文命中摘要包含原文片段，只有标题命中时可用首行作摘要。
+
+在本机 Qt 6.8.3 的 QSQLITE 内存库中，默认 FTS5 的 MATCH 搜「队列」对「处理队列中的事件」返回 0 条。用补充的字面子串查询覆盖漏搜，并保留真实 FTS 索引和测试记录。建索引失败返回 `WriteFailed`，查询失败返回 `ReadFailed`，带可读信息。使用内存库，应用重启时从 Markdown 重建。
+
+---
+
 # P3 知识库系统 Sprint 1 规格
 
 **状态**　Sprint 1 集成基线 v0.1。以本文件和 [共享头文件](include/p3/Contracts.h) 为共同约定。签名或行为需要调整时，由 A 组织确认并同时更新两处。

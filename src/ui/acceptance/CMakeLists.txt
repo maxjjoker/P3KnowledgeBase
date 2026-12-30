@@ -39,16 +39,35 @@ add_executable(p3_b_editor_tests
 target_link_libraries(p3_b_editor_tests PRIVATE p3_ui Qt6::Test)
 target_include_directories(p3_b_editor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_executable(p3_b_sprint2_tests
+    tst_b_sprint2.cpp
+)
+target_link_libraries(p3_b_sprint2_tests PRIVATE p3_ui Qt6::Test)
+target_include_directories(p3_b_sprint2_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(p3_b_sprint2_demo
+    sprint2_demo.cpp
+)
+target_link_libraries(p3_b_sprint2_demo PRIVATE p3_ui Qt6::Test)
+
 if(MSVC)
     target_compile_options(p3_b_editor_preview PRIVATE /utf-8 /W4)
     target_compile_options(p3_b_editor_tests PRIVATE /utf-8 /W4)
+    target_compile_options(p3_b_sprint2_tests PRIVATE /utf-8 /W4)
+    target_compile_options(p3_b_sprint2_demo PRIVATE /utf-8 /W4)
 else()
     target_compile_options(p3_b_editor_preview PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(p3_b_editor_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(p3_b_sprint2_tests PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(p3_b_sprint2_demo PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 enable_testing()
 add_test(NAME p3_b_editor_tests COMMAND p3_b_editor_tests)
 set_tests_properties(p3_b_editor_tests PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
+add_test(NAME p3_b_sprint2_tests COMMAND p3_b_sprint2_tests)
+set_tests_properties(p3_b_sprint2_tests PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )

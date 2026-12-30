@@ -1,5 +1,7 @@
 #include "MainWindow.h"
 #include "FileNoteStore.h"
+#include "NoteGraphBuilder.h"
+#include "SqliteSearchIndex.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -37,7 +39,9 @@ int main(int argc, char* argv[])
 
     const QString absolutePath = QDir(libraryPath).absolutePath();
     p3::FileNoteStore store(absolutePath);
-    MainWindow window(store, absolutePath);
+    p3::NoteGraphBuilder graphBuilder;
+    p3::SqliteSearchIndex searchIndex;
+    MainWindow window(store, absolutePath, SnapshotConsumers{&searchIndex, &graphBuilder});
     window.show();
     return app.exec();
 }
