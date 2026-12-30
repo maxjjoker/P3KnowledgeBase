@@ -1,0 +1,17 @@
+/build/
+/build-*/
+/.qtcreator/
+/CMakeLists.txt.user*
+/CMakeUserPresets.json
+
+# Local builds, caches and private notes
+/dist/
+/.env
+/.env.*
+/notes/
+/.trash/
+*.user
+*.log
+*.sqlite*
+__pycache__/
+~$*

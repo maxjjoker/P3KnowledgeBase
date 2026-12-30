@@ -1,0 +1,36 @@
+========================================================
+P3 知识库 · D 模块 · 示例库一致性检查
+示例库目录: <workspace>/P3KnowledgeBase/tests/fixtures/示例库
+========================================================
+  [PASS] 示例库目录可访问
+  [PASS] listNotes() 成功
+      列出: id=Qt事件循环  title=Qt事件循环
+      列出: id=qvariant 类型转换  title=qvariant 类型转换
+      列出: id=信号槽语法与新旧风格  title=信号槽语法与新旧风格
+      列出: id=模型视图Delegate  title=模型视图Delegate
+  [PASS] 顺序与数量等于预期 4 条，实际 4 条: Qt事件循环、qvariant 类型转换、信号槽语法与新旧风格、模型视图Delegate
+  [PASS] 已跳过非 .md 文件 说明.txt
+  [PASS] 已跳过子目录内的 嵌套笔记.md
+  [PASS] 已跳过备份文件 旧版备份.md.p3bak
+  [PASS] loadNote(Qt事件循环) 成功
+  [PASS] Qt事件循环: id 与 title 等于文件名
+  [PASS] CRLF 文件原样读回，\r 保留（现状行为，见缺陷 D-02）
+      说明: 本文件磁盘为 CRLF，读回含 15 个 \r；存储层按 \n 切分仍得到 16 行
+      Qt事件循环 首行: # Qt 事件循环
+  [PASS] loadNote(qvariant 类型转换) 成功
+  [PASS] qvariant 类型转换: id 与 title 等于文件名
+  [PASS] qvariant 类型转换: 磁盘为 LF，读回正文不含 \r，共 24 行、426 字
+      qvariant 类型转换 首行: # QVariant 类型转换
+  [PASS] loadNote(信号槽语法与新旧风格) 成功
+  [PASS] 信号槽语法与新旧风格: id 与 title 等于文件名
+  [PASS] 信号槽语法与新旧风格: 磁盘为 LF，读回正文不含 \r，共 26 行、435 字
+      信号槽语法与新旧风格 首行: # 信号槽语法与新旧风格
+  [PASS] loadNote(模型视图Delegate) 成功
+  [PASS] 模型视图Delegate: id 与 title 等于文件名
+  [PASS] 模型视图Delegate: 磁盘为 LF，读回正文不含 \r，共 18 行、340 字
+      模型视图Delegate 首行: # 模型视图 Delegate
+  [PASS] loadNote(旧版备份) 返回 NotFound，实际 2
+
+========================================================
+结果: 示例库与 SPEC 口径一致
+退出码: 0

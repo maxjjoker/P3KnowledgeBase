@@ -1,0 +1,6 @@
+# Keep test fixtures byte-for-byte, including mixed line endings.
+tests/fixtures/** -text
+*.docx binary
+*.png binary
+*.pdf binary
+*.ico binary

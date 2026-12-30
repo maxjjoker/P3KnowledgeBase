@@ -1,0 +1,21 @@
+********* Start testing of TestMarkdownLinkExtractor *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : TestMarkdownLinkExtractor::initTestCase()
+QINFO  : TestMarkdownLinkExtractor::specSample() 输入: [[信号槽]] [[ 事件循环 ]] [[信号槽]] [[]] [[未闭合
+QINFO  : TestMarkdownLinkExtractor::specSample() 输出: 信号槽 / 事件循环
+PASS   : TestMarkdownLinkExtractor::specSample()
+QINFO  : TestMarkdownLinkExtractor::emptyAndWhitespaceInput() 空正文与纯空白正文: 输出均为 <空>
+PASS   : TestMarkdownLinkExtractor::emptyAndWhitespaceInput()
+QINFO  : TestMarkdownLinkExtractor::dedupCaseFoldedKeepsFirstSpelling() 输入: [[Qt]] [[qt]] [[ QT ]] [[信号槽]] [[Qt]]
+QINFO  : TestMarkdownLinkExtractor::dedupCaseFoldedKeepsFirstSpelling() 输出: Qt / 信号槽
+PASS   : TestMarkdownLinkExtractor::dedupCaseFoldedKeepsFirstSpelling()
+QINFO  : TestMarkdownLinkExtractor::invalidTitlesSkipped() 输出: 正常
+PASS   : TestMarkdownLinkExtractor::invalidTitlesSkipped()
+QINFO  : TestMarkdownLinkExtractor::malformedOuterOpenerRecoversInnerLink() 输入: [[未闭合 [[正常]]
+QINFO  : TestMarkdownLinkExtractor::malformedOuterOpenerRecoversInnerLink() 输出: 正常
+PASS   : TestMarkdownLinkExtractor::malformedOuterOpenerRecoversInnerLink()
+QINFO  : TestMarkdownLinkExtractor::plainMarkdownWithoutLinks() 无 [[双链]] 的普通 Markdown: 输出 <空>
+PASS   : TestMarkdownLinkExtractor::plainMarkdownWithoutLinks()
+PASS   : TestMarkdownLinkExtractor::cleanupTestCase()
+Totals: 8 passed, 0 failed, 0 skipped, 0 blacklisted, 9ms
+********* Finished testing of TestMarkdownLinkExtractor *********

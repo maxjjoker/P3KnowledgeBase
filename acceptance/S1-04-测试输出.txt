@@ -1,0 +1,142 @@
+========================================================
+P3 知识库 · D 模块 · S1-04 验收测试（单笔记读写闭环）
+测试根目录: <workspace>/P3KnowledgeBase/tmp-s104
+临时库目录: <workspace>/P3KnowledgeBase/tmp-s104/kb
+Qt 运行时: 6.8.3
+========================================================
+
+[用例1] 保存并读回一条中文笔记（S1-04 核心验收）
+      saveNote CreateNew: code=0(None) message=(空)
+  [PASS] 新建保存返回成功
+  [PASS] 库目录生成文件 Qt事件循环.md
+  [PASS] 磁盘字节等于正文 UTF-8，共 39 字节
+  [PASS] 按 \n 保存，未混入 \r
+  [PASS] 正文含 1 个换行
+      loadNote: code=0(None) message=(空)
+  [PASS] 读回成功
+  [PASS] 读回两行中文正文与写入完全一致
+  [PASS] 读回 id 等于文件名原名
+  [PASS] 首轮 title 与 id 相同
+      读回正文: [# 事件循环
+处理队列中的事件]
+      磁盘字节(前48): 23 20 e4 ba 8b e4 bb b6 e5 be aa e7 8e af 0a e5 
+
+[用例2] 覆盖保存后读到新内容
+      saveNote UpdateExisting: code=0(None) message=(空)
+  [PASS] 更新保存返回成功
+  [PASS] 更新后读回成功
+  [PASS] 读回等于新正文（4 行）
+  [PASS] 换行数保持为 3
+      更新后正文:
+        | # 事件循环（修订）
+        | 1. 信号触发槽函数
+        | 2. 队列按顺序处理
+        | 3. 中文与换行都要保持
+  [PASS] 覆盖保存后库里仍只有 1 个同名文件，实际 1
+
+[用例3] 缺失笔记返回 NotFound
+      loadNote 缺失: code=2(NotFound) message=找不到笔记《不存在的笔记》，可能已被删除或改名。
+  [PASS] 错误码为 NotFound
+  [PASS] 带可读中文提示
+  [PASS] ok() 为 false，调用方可直接判断
+      saveNote UpdateExisting 缺失: code=2(NotFound) message=找不到笔记《不存在的笔记》，无法更新。
+  [PASS] 更新缺失笔记返回 NotFound
+  [PASS] 出错后状态正常，列举仍可成功
+
+[用例4] 非法编号返回 InvalidNoteId
+  [PASS] saveNote 空字符串 -> InvalidNoteId
+  [PASS] loadNote 空字符串 -> InvalidNoteId
+  [PASS] saveNote 点 -> InvalidNoteId
+  [PASS] loadNote 点 -> InvalidNoteId
+  [PASS] saveNote 双点 -> InvalidNoteId
+  [PASS] loadNote 双点 -> InvalidNoteId
+  [PASS] saveNote 相对路径 ../逃逸 -> InvalidNoteId
+  [PASS] loadNote 相对路径 ../逃逸 -> InvalidNoteId
+  [PASS] saveNote 反斜杠路径 -> InvalidNoteId
+  [PASS] loadNote 反斜杠路径 -> InvalidNoteId
+  [PASS] saveNote 正斜杠路径 -> InvalidNoteId
+  [PASS] loadNote 正斜杠路径 -> InvalidNoteId
+  [PASS] saveNote Windows 禁用字符冒号 -> InvalidNoteId
+  [PASS] loadNote Windows 禁用字符冒号 -> InvalidNoteId
+  [PASS] saveNote Windows 禁用字符问号 -> InvalidNoteId
+  [PASS] loadNote Windows 禁用字符问号 -> InvalidNoteId
+  [PASS] saveNote 保留设备名 CON -> InvalidNoteId
+  [PASS] loadNote 保留设备名 CON -> InvalidNoteId
+  [PASS] saveNote 以点结尾 -> InvalidNoteId
+  [PASS] loadNote 以点结尾 -> InvalidNoteId
+      非法编号后的提示语: code=1(InvalidNoteId) message=笔记编号不合法：不能为空，且不能包含路径分隔符、控制字符、Windows 禁用字符，不能使用设备保留名或以点结尾。
+  [PASS] 非法编号不会在库内创建任何文件
+
+[用例5] title 与 id 不一致返回 InvalidNoteId
+      saveNote title 不一致: code=1(InvalidNoteId) message=首轮笔记的 title 必须与 id 完全相同（id=信号槽，title=Qt 信号槽）。
+  [PASS] 错误码为 InvalidNoteId
+
+[用例6] 重名新建返回 NameConflict（含大小写折叠）
+      同名新建: code=3(NameConflict) message=已存在同名笔记《Qt事件循环》，请换个标题或改为编辑已有笔记。
+  [PASS] 已存在时新建返回 NameConflict
+  [PASS] 小写 qt事件循环 新建同样返回 NameConflict
+  [PASS] 失败的新建不会多出文件，实际 1 个
+  [PASS] 重名失败未破坏原笔记内容
+
+[用例7] 笔记枚举、排序与过滤
+  [PASS] 追加示例笔记 模型视图
+  [PASS] 追加示例笔记 信号槽
+      listNotes: code=0(None) message=(空)
+  [PASS] 列举成功
+      列出: id=Qt事件循环 title=Qt事件循环
+      列出: id=信号槽 title=信号槽
+      列出: id=模型视图 title=模型视图
+  [PASS] 跳过非 .md 文件
+  [PASS] 跳过子目录内的 .md
+  [PASS] 包含中文笔记 Qt事件循环
+  [PASS] 按折叠后 ID 升序，首项为 Qt事件循环
+  [PASS] 列表整体按折叠后 ID 升序排列
+  [PASS] 库内共 3 条笔记，实际 3
+  [PASS] 每条 title 等于 id
+  [PASS] 空库返回成功且列表为空
+
+[用例8] 库目录不可访问返回 ReadFailed
+  [PASS] isLibraryUsable() 为 false
+      listNotes 目录缺失: code=4(ReadFailed) message=知识库目录不存在或不是目录：<workspace>/P3KnowledgeBase/tmp-s104/missing-kb-not-created
+  [PASS] 目录不可访问返回 ReadFailed
+  [PASS] 缺失目录下读取返回 ReadFailed
+
+[用例9] 折叠后同名的冲突判定
+      checkCaseFoldConflict 同名: code=3(NameConflict) message=库内存在折叠后同名的笔记 abc笔记，请先人工处理重复文件。
+  [PASS] 大小写不同但折叠相同 -> NameConflict
+  [PASS] 折叠后互不相同 -> 无冲突
+      说明: NTFS 本身会合并同名文件，此项防止从其他机器拷入示例库时出现重复。
+
+[用例10] 空正文允许保存与读回
+      saveNote 空正文: code=0(None) message=(空)
+  [PASS] 空正文保存成功
+  [PASS] 读回正文仍为空
+
+[用例11] 反复保存读回内容稳定
+  [PASS] 第 1 次保存成功
+  [PASS] 第 1 次读回与写入完全一致（含空行）
+  [PASS] 第 2 次保存成功
+  [PASS] 第 2 次读回与写入完全一致（含空行）
+  [PASS] 第 3 次保存成功
+  [PASS] 第 3 次读回与写入完全一致（含空行）
+
+[用例12] 写入失败保留原文件（故障注入）
+  [PASS] 先正常创建一条笔记
+      saveNote 改名受阻: code=5(WriteFailed) message=笔记《故障注入笔记》保存失败，无法移动原文件，原内容未改变：Unknown error
+  [PASS] 保存失败返回 WriteFailed，实际 WriteFailed
+  [PASS] 失败带可读中文提示
+  [PASS] 失败后原文件内容完整保留，读回=[# 原始内容
+不该被覆盖]
+  [PASS] 临时文件无残留，发现 0 个
+  [PASS] 解除故障后重试更新成功
+
+[用例13] 小写编号更新保留原文件名
+      saveNote 小写 id 更新: code=0(None) message=(空)
+  [PASS] 小写编号更新已有笔记成功
+  [PASS] 库里仍只有 Qt事件循环.md，实际 Qt事件循环.md
+  [PASS] 按原大小写读回更新后的正文
+
+========================================================
+结果: 通过 78 项, 失败 0 项
+库目录最终内容: Qt事件循环.md | 信号槽.md | 子目录 | 故障注入笔记.md | 模型视图.md | 稳定性检查.md | 空白笔记.md | 说明.txt
+退出码: 0（0 = 全部通过）

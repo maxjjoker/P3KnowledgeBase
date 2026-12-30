@@ -1,0 +1,4 @@
+saved 01_mock_loaded.png 2480x1560
+saved 02_preview_refreshed.png 2480x1560
+saved 03_title_edited.png 2480x1560
+saved 04_title_preview_refreshed.png 2480x1560

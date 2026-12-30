@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.21)
+
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project(p3_storage LANGUAGES CXX)
+    find_package(Qt6 REQUIRED COMPONENTS Core)
+
+    add_library(p3_contracts INTERFACE)
+    target_compile_features(p3_contracts INTERFACE cxx_std_17)
+    target_include_directories(p3_contracts INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
+    target_link_libraries(p3_contracts INTERFACE Qt6::Core)
+endif()
+
+add_library(p3_storage STATIC FileNoteStore.cpp FileNoteStore.h)
+target_include_directories(p3_storage PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(p3_storage PUBLIC p3_contracts)
+set_target_properties(p3_storage PROPERTIES CXX_EXTENSIONS OFF)
+
+if(MSVC)
+    target_compile_options(p3_storage PRIVATE /utf-8)
+endif()
+
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    enable_testing()
+    add_executable(FileNoteStoreTests tests/FileNoteStoreTests.cpp)
+    add_executable(FixturesCheck tests/FixturesCheck.cpp)
+    foreach(test_target IN ITEMS FileNoteStoreTests FixturesCheck)
+        target_link_libraries(${test_target} PRIVATE p3_storage)
+        set_target_properties(${test_target} PROPERTIES CXX_EXTENSIONS OFF)
+        if(MSVC)
+            target_compile_options(${test_target} PRIVATE /utf-8)
+        endif()
+    endforeach()
+    add_test(NAME S1-04-FileNoteStore COMMAND FileNoteStoreTests "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME S1-04-Fixtures COMMAND FixturesCheck)
+    set_tests_properties(S1-04-Fixtures PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+endif()
