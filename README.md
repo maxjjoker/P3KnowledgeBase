@@ -1,86 +1,69 @@
-# P3 知识库系统
+# P3 知识库系统 · 0.5.0 · 本机双进程
 
-**Sprint 2 集成版**　主窗口支持全文搜索、双链跳转、反链和基础图谱。搜索和关系图在启动、新建或保存成功后从库中的 Markdown 重建。详见 [第二轮验收记录](Sprints.md#sprint-2-迭代与验收记录)。
+[三轮交付记录](HISTORY.md) · [提交说明](START_HERE.md) · [安装包构建](packaging/README.md) · [本次复测](验收记录.txt)
 
-按下方步骤在 PowerShell 构建后，用以下命令打开三篇第二轮样例的独立副本。复测时使用同一个 `$s2Library` 路径。
+Qt Creator 打开根目录的 CMakeLists.txt 即可。命令行构建需将 CMake、Ninja 加入 PATH。建议解压到简短的英文路径，例如 D:\P3Source。
+
+[SQLite 运行时自检说明](sprint3/reports/0.4.1/自检说明.txt) · [新增界面](sprint3/reports/0.4.1/SQLite.png) · [插件对照记录](sprint3/reports/0.4.1/driver-comparison.txt)
+
+先看 [双进程运行与分工](START_HERE.md)。构建前端会一并生成 P3Server。启动时可附加 `--show-sql`，也可以点击主窗口左下角的“SQLite 自检”。
+
+本地 Markdown 笔记应用，支持编辑、预览、中文全文搜索、双链、反链、力导向图谱、图片和 PDF 附件。笔记保存在库根目录，附件放在 `attachments/`，SQLite 索引由已保存的 Markdown 在内存中重建。迁移时复制整个库即可。
+
+![真实主窗口与附件预览](sprint3/reports/0.4/03-attachment.png)
+
+## 运行
+
+配套的 Windows 64 位包解压后，双击「运行示例.cmd」打开四篇演示笔记，双击 `P3KnowledgeBase.exe` 打开个人笔记库。使用本地可写目录，编辑示例会改动该副本。首次打开个人库为空，按 Ctrl+N 新建笔记。鼠标悬停在左上角「本地知识库」可查看目录。
+
+## 管理笔记
+
+- 左侧切到「笔记」，右键点击标题。选中笔记后也可按 F2 重命名、Delete 删除。删除默认取消，弹窗按篇统计其他来源并列出最多三篇。确认后移入本库回收站，保留附件和其他笔记原来的双链。
+- 从左下角「回收站」按删除时间选择一条记录，点「恢复笔记」。同名文件不会被覆盖。若先改现有标题再恢复旧版，请核对引用方向。
+- 改名同步处理现存笔记里的所有匹配双链。普通文字和回收站副本保留原样。图谱按原文识别双链，代码块中的有效标记也计入。
+- 使用新目录解压。请备份整库并保留 `attachments`、`.trash` 和所有 Markdown。改名期间不要从外部同时编辑文件。使用说明书、ABCD 答辩稿和四人速查表的 Word 与 PDF 版本在 `docs` 目录。
+
+[本版验收、界面截图和已知限制](sprint3/reports/0.4/README.md)
+
+## 从源码构建
+
+需要 CMake 3.21+、C++17、Qt 6 Widgets、Network、SQL 和 QSQLITE。测试另需 Qt Test。Qt Creator 打开根目录 `CMakeLists.txt`。本次在 Windows 11 使用 Qt 6.8.3 MinGW 64 位、MinGW 13.1、Ninja。命令行示例在工程根目录执行，按本机修改安装位置。
 
 ```powershell
-$s2Library = Join-Path (Get-Location) ('build-s2-demo-' + [guid]::NewGuid().ToString('N'))
-Copy-Item -LiteralPath 'tests/fixtures/sprint2' -Destination $s2Library -Recurse
-& .\build\P3KnowledgeBase.exe --library $s2Library
+$qt = 'D:\Qt\6.8.3\mingw_64'
+$mingw = 'D:\Qt\Tools\mingw1310_64'
+$env:Path = "$mingw\bin;$qt\bin;$env:Path"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DP3_BUILD_APP_TESTS=ON "-DCMAKE_PREFIX_PATH=$qt" "-DCMAKE_CXX_COMPILER=$mingw\bin\g++.exe"
+cmake --build build --parallel 3
+ctest --test-dir build --output-on-failure
+$demo = Join-Path (Get-Location) ('build-demo-' + [guid]::NewGuid().ToString('N'))
+Copy-Item -LiteralPath 'tests/fixtures/sprint3/library' -Destination $demo -Recurse
+& .\build\P3KnowledgeBase.exe --library $demo
 ```
 
-启动后从左侧「搜索」输入「队列」，打开《Qt入门》。点击「刷新预览」，再点击双链 `[[事件循环]]`。左侧「反链」可返回来源笔记，右侧「图谱」可点击节点打开笔记。
+复测重启时只重复最后一行。导入测试用 `tests/fixtures/sprint3/input/图谱 样例.png`。默认运行时不传 `--library`。指定目录时须已存在。
 
-## 工程与验收文件
+## 四组检查
 
-| 文件 | 用途 |
+顶层 CTest 覆盖接口和主窗口，各模块还有独立用例。在上述 PowerShell 中执行以下命令。
+
+```powershell
+.\sprint3\check.ps1 -Role All -Qt $qt -MinGW $mingw
+```
+
+可将 All 换成 A、B、C 或 D。脚本分别生成 `build-s3-A` 到 `build-s3-D`，测试不改原始四篇样例。若本机不允许脚本，分别在 `.`、`src/ui/acceptance`、`src/core`、`src/storage` 四个源码目录运行上面的 configure、build 和 ctest 命令，每组用不同构建目录，只有顶层传 `P3_BUILD_APP_TESTS=ON`。
+
+## 使用和限制
+
+| 动作 | 操作 |
 | --- | --- |
-| [SPEC.md](SPEC.md) | 四人共用的数据、接口、错误和验收约定。 |
-| [include/p3/Contracts.h](include/p3/Contracts.h) | C++ 接口。组员新增模块时链接 `p3_contracts`。 |
-| [CMakeLists.txt](CMakeLists.txt) | Qt 6 Widgets 工程入口。 |
-| [src/app/MainWindow.cpp](src/app/MainWindow.cpp) | 笔记列表、编辑预览、打开和保存。 |
-| [B 的模块验收报告](src/ui/acceptance/B_Sprint1_Report.md) | S1-02 提交 `1571529` 的验收步骤、截图和测试记录。 |
-| [C 的模块验收记录](src/core/VERIFICATION.md) | S1-03 双链提取的实现、样例和集成验收。 |
-| [D 的模块交付记录](acceptance/S1-04-验收记录.md) | S1-04 原始交付的存储用例和示例库。 |
-| [迭代与验收记录](Sprints.md) | 首轮与第二轮的分工、集成修正和复测结果。 |
+| 新建、保存 | Ctrl+N、Ctrl+S。文件名去掉 .md 是笔记 ID |
+| 搜索 | Ctrl+K 输入后回车。修改关键词会清除旧命中，回车重新查询 |
+| 预览 | Ctrl+Enter 或点「刷新预览」。预览和保存各自独立 |
+| 双链与反链 | 用 `[[笔记标题]]`，点击预览中的蓝色双链打开。反链和图谱读取已保存版本 |
+| 附件 | 将光标移到插入位置，导入 PNG、JPG、JPEG 或 PDF，保存并刷新预览，点击绿色链接交给系统阅读器 |
+| 图谱 | 点击节点跳转，滚轮或按钮缩放，拖动空白处平移，复位查看全图 |
 
-## 在 Qt Creator 中运行
-
-打开 `CMakeLists.txt`，选择已安装的 Qt 6 桌面 Kit，然后构建并运行。Qt 和编译器应配套使用，例如 Windows 上的 Qt 6.8.3 MinGW 64-bit 和 MinGW 13.1。工程需要 CMake 3.21 或更高版本、支持 C++17 的编译器、Qt SQL 模块和 QSQLITE 驱动。
-
-## 在 PowerShell 中运行
-
-在项目根目录执行。以下命令用本机 Qt 安装位置举例，其他成员把路径改成各自的安装目录。
-
-```powershell
-$qtP3 = 'D:\Qt\6.8.3\mingw_64'
-$mingwP3 = 'D:\Qt\Tools\mingw1310_64'
-$env:Path = "$qtP3\bin;$mingwP3\bin;$env:Path"
-
-cmake -S . -B build -G Ninja "-DCMAKE_PREFIX_PATH=$qtP3" "-DCMAKE_CXX_COMPILER=$mingwP3\bin\g++.exe"
-cmake --build build
-& .\build\P3KnowledgeBase.exe
-```
-
-首次运行默认使用 Qt 应用本地数据目录下的 `notes` 文件夹。左侧显示当前库的笔记，库目录可在「笔记列表」标题的提示中查看。也可以将 `--library` 指向一个已存在的目录。
-
-```powershell
-$demoP3 = Join-Path (Get-Location) ('build-demo-' + [guid]::NewGuid().ToString('N'))
-Copy-Item -LiteralPath 'tests/fixtures/示例库' -Destination $demoP3 -Recurse
-& .\build\P3KnowledgeBase.exe --library $demoP3
-```
-
-用空库验收时，点击「新建」，输入 `Qt事件循环`，在编辑区写下 `# Qt 事件循环` 和一行列表。点击「刷新预览」核对格式，再点击「保存」。关闭程序，按相同的库目录重新启动，从列表打开笔记核对正文。切换笔记或关闭时，应用会提示处理未保存的修改。
-
-切换编译器或 Qt Kit 时使用新的构建目录。要独立运行 B 的现有 QtTest 用例，在同一 PowerShell 中执行以下命令。
-
-```powershell
-cmake -S src/ui/acceptance -B build-b-tests -G Ninja "-DCMAKE_PREFIX_PATH=$qtP3" "-DCMAKE_CXX_COMPILER=$mingwP3\bin\g++.exe"
-cmake --build build-b-tests
-ctest --test-dir build-b-tests --output-on-failure
-```
-
-独立运行 C 的双链提取用例。
-
-```powershell
-cmake -S src/core -B build-core -G Ninja "-DCMAKE_PREFIX_PATH=$qtP3" "-DCMAKE_CXX_COMPILER=$mingwP3\bin\g++.exe"
-cmake --build build-core
-ctest --test-dir build-core --output-on-failure
-```
-
-独立运行 D 的存储、示例库和全文搜索检查。
-
-```powershell
-cmake -S src/storage -B build-storage -G Ninja "-DCMAKE_PREFIX_PATH=$qtP3" "-DCMAKE_CXX_COMPILER=$mingwP3\bin\g++.exe"
-cmake --build build-storage
-ctest --test-dir build-storage --output-on-failure
-```
-
-运行 A 的主窗口集成验收。
-
-```powershell
-cmake -S . -B build-s2-app-tests -G Ninja -DCMAKE_BUILD_TYPE=Release -DP3_BUILD_APP_TESTS=ON "-DCMAKE_PREFIX_PATH=$qtP3" "-DCMAKE_CXX_COMPILER=$mingwP3\bin\g++.exe"
-cmake --build build-s2-app-tests
-ctest --test-dir build-s2-app-tests --output-on-failure
-```
+- 附件链接使用 `[附件](attachments/32位小写十六进制文件名.png)` 形式。只对标题和 Markdown 正文索引。只打开可信附件，系统需要相应阅读器。导入后若放弃编辑，已复制的文件仍在库内。
+- 磁盘正文已变更时会拒绝覆盖，先复制草稿，再切换并重新打开笔记核对。没有跨设备同步或自动合并。后台处理文件和索引，前端同步等待应答。大库或大文件操作可能短时阻塞窗口。
+- [演示与答辩](sprint3/Demo.md) · [分工](Tasks.md) · [规格](SPEC.md) · [迭代](Sprints.md) · [验收证据及未测项](sprint3/reports/A/README.md)

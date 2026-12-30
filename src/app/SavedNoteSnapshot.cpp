@@ -10,6 +10,12 @@ SavedNoteSnapshot::SavedNoteSnapshot(SnapshotConsumers consumers)
 p3::StorageStatus SavedNoteSnapshot::refresh(const p3::NoteStore& store)
 {
     m_current = false;
+    m_remote = dynamic_cast<const SnapshotSource*>(&store);
+    if (m_remote) {
+        const auto status = m_remote->fetch(m_catalog, m_notes, m_graph);
+        m_current = status.ok();
+        return status;
+    }
     const auto listed = store.listNotes();
     if (!listed.ok()) {
         return listed.status;
@@ -19,7 +25,7 @@ p3::StorageStatus SavedNoteSnapshot::refresh(const p3::NoteStore& store)
     QList<p3::Note> pending;
     pending.reserve(m_catalog.size());
     for (const auto& summary : std::as_const(m_catalog)) {
-        auto loaded = store.loadNote(summary.id);
+        auto loaded = store.loadListedNote(summary);
         if (!loaded.ok()) {
             return {loaded.status.code,
                     QStringLiteral("读取《%1》失败，%2").arg(summary.id, loaded.status.message)};
@@ -47,6 +53,7 @@ p3::StorageResult<QList<p3::SearchHit>> SavedNoteSnapshot::search(const QString&
     if (!m_current) {
         return {{}, {p3::StorageError::ReadFailed, QStringLiteral("笔记数据未更新，请点击状态栏中的重试。")}};
     }
+    if (m_remote) return m_remote->query(query);
     if (!m_consumers.search) {
         return {{}, {p3::StorageError::ReadFailed, QStringLiteral("全文搜索服务待接入。")}};
     }

@@ -1,0 +1,14 @@
+********* Start testing of AttachmentTests *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : AttachmentTests::initTestCase()
+PASS   : AttachmentTests::importTwiceAndMoveLibrary()
+PASS   : AttachmentTests::preloadedAndMissing()
+PASS   : AttachmentTests::rejectMalformedReferences()
+PASS   : AttachmentTests::badSourceAndBlockedDestination()
+PASS   : AttachmentTests::extensionsAndChunkedCopy()
+PASS   : AttachmentTests::directoryRedirection()
+SKIP   : AttachmentTests::fileSymlink() File symlink creation failed, OS error 40
+<workspace>/src/storage/tests/AttachmentTests.cpp(214) : failure location
+PASS   : AttachmentTests::cleanupTestCase()
+Totals: 8 passed, 0 failed, 1 skipped, 0 blacklisted, 285ms
+********* Finished testing of AttachmentTests *********

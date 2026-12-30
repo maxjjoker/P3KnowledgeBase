@@ -1,0 +1,17 @@
+Test project <workspace>/work/p341build
+    Start 1: S3-00-Contracts
+1/6 Test #1: S3-00-Contracts ..................   Passed    0.01 sec
+    Start 2: S2-05-Snapshot
+2/6 Test #2: S2-05-Snapshot ...................   Passed    0.19 sec
+    Start 3: S3-01-Services
+3/6 Test #3: S3-01-Services ...................   Passed    0.02 sec
+    Start 4: S3-Integration
+4/6 Test #4: S3-Integration ...................   Passed    0.27 sec
+    Start 5: Note-Management
+5/6 Test #5: Note-Management ..................   Passed    0.46 sec
+    Start 6: SQLite-Check
+6/6 Test #6: SQLite-Check .....................   Passed    0.19 sec
+
+100% tests passed out of 6
+
+Total Test time (real) =   1.16 sec

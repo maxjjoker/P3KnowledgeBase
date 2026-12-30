@@ -1,26 +1,13 @@
 #include "MarkdownLinkExtractor.h"
 
+#include <QSet>
+#include <QStringView>
+
 namespace p3 {
 namespace {
 
-// 按 SPEC.md：用 toCaseFolded() 做大小写折叠去重，保留首次写法与顺序。
-QString foldKey(const QString& title)
-{
-    return title.trimmed().toCaseFolded();
-}
-
-bool containsFolded(const QStringList& seen, const QString& folded)
-{
-    for (const QString& item : seen) {
-        if (foldKey(item) == folded) {
-            return true;
-        }
-    }
-    return false;
-}
-
-// 校验原始内容，以免去除空白时把标记内的换行一并去掉。
-bool hasValidTitleCharacters(const QString& title)
+// Check before trimming. A line break touching either delimiter invalidates the link.
+bool hasValidTitleCharacters(QStringView title)
 {
     for (const QChar ch : title) {
         if (ch == u'[' || ch == u']' || ch == u'\n' || ch == u'\r') {
@@ -30,41 +17,76 @@ bool hasValidTitleCharacters(const QString& title)
     return true;
 }
 
+// Extraction and renaming must agree on every span. Track the most recent [[
+// so that a malformed outer opener does not hide a valid inner link.
+template <typename Visitor>
+void visitLinks(QStringView text, Visitor visit)
+{
+    qsizetype start = -1;
+    for (qsizetype i = 0; i + 1 < text.size(); ++i) {
+        const auto symbol = text[i];
+        if ((symbol != u'[' && symbol != u']') || text[i + 1] != symbol) {
+            continue;
+        }
+        if (symbol == u'[') {
+            start = i + 2;
+        } else if (start >= 0) {
+            const auto raw = text.sliced(start, i - start);
+            const auto title = raw.trimmed();
+            if (!title.isEmpty() && hasValidTitleCharacters(raw)) {
+                visit(title);
+            }
+            start = -1;
+        }
+        ++i; // consume the second delimiter character
+    }
+}
+
 } // namespace
 
 QStringList MarkdownLinkExtractor::extractLinks(const QString& markdown) const
 {
     QStringList result;
-    QStringList seen;
-    int cursor = 0;
-    const int length = markdown.size();
-
-    while (cursor < length) {
-        const int open = markdown.indexOf(u"[[", cursor);
-        if (open < 0) {
-            break;
-        }
-        const int close = markdown.indexOf(u"]]", open + 2);
-        if (close < 0) {
-            // 未闭合标记：跳过，不报错
-            break;
-        }
-        // 闭合前又出现 [[：外层 opener 视为畸形，改从内层重新扫描
-        const int nested = markdown.indexOf(u"[[", open + 2);
-        if (nested >= 0 && nested < close) {
-            cursor = nested;
-            continue;
-        }
-
-        const QString raw = markdown.mid(open + 2, close - (open + 2));
-        const QString title = raw.trimmed();
-        const QString key = foldKey(title);
-        if (!title.isEmpty() && hasValidTitleCharacters(raw) && !containsFolded(seen, key)) {
-            seen.append(title);
+    QSet<QString> seen;
+    visitLinks(markdown, [&](QStringView span) {
+        const auto title = span.toString();
+        const auto key = title.toCaseFolded();
+        if (!seen.contains(key)) {
+            seen.insert(key);
             result.append(title);
         }
-        cursor = close + 2;
+    });
+    return result;
+}
+
+bool MarkdownLinkExtractor::canLinkTo(const QString& title)
+{
+    return !title.isEmpty() && title == title.trimmed() && hasValidTitleCharacters(title);
+}
+
+QString MarkdownLinkExtractor::rewriteLinks(const QString& markdown,
+                                            const QString& oldId, const QString& newId)
+{
+    if (oldId == newId || !canLinkTo(oldId) || !canLinkTo(newId)) {
+        return markdown;
     }
+
+    const QString key = oldId.toCaseFolded();
+    const QStringView source(markdown);
+    QString result;
+    qsizetype copied = 0;
+    visitLinks(source, [&](QStringView title) {
+        if (title.toString().toCaseFolded() != key) {
+            return;
+        }
+        // Copy only unchanged spans. Delimiters, spaces and original CRLF survive.
+        const qsizetype offset = title.data() - source.data();
+        result += source.sliced(copied, offset - copied);
+        result += newId;
+        copied = offset + title.size();
+    });
+    if (copied == 0) return markdown;
+    result += source.sliced(copied);
     return result;
 }
 

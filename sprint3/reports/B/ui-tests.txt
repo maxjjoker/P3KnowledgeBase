@@ -1,0 +1,16 @@
+********* Start testing of TestBSprint3 *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : TestBSprint3::initTestCase()
+PASS   : TestBSprint3::wikiLinksPreserveMarkdownPunctuationAndIgnoreSpoofs()
+PASS   : TestBSprint3::changingActiveQueryInvalidatesPreviousSearchOnce()
+PASS   : TestBSprint3::usesRealIdsAndExternalPositions()
+PASS   : TestBSprint3::replacesAllItemsAndResizesToSelfLoop()
+PASS   : TestBSprint3::toolbarZoomAndResetPreservePositions()
+PASS   : TestBSprint3::invalidCoordinateFallsBackForAllNodes()
+PASS   : TestBSprint3::insertionIsUndoableAndWaitsForPreview()
+PASS   : TestBSprint3::attachmentAndWikiLinksHaveIndependentSignals()
+PASS   : TestBSprint3::blocksExternalAndInvalidLinks()
+PASS   : TestBSprint3::previewSubstitutesImagesInsteadOfLoadingFiles()
+PASS   : TestBSprint3::cleanupTestCase()
+Totals: 12 passed, 0 failed, 0 skipped, 0 blacklisted, 953ms
+********* Finished testing of TestBSprint3 *********

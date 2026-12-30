@@ -1,6 +1,7 @@
 #include "NoteGraphBuilder.h"
 
 #include <QHash>
+#include <QSet>
 
 namespace p3 {
 namespace {
@@ -9,16 +10,6 @@ namespace {
 QString foldedKey(const QString& text)
 {
     return text.trimmed().toCaseFolded();
-}
-
-bool hasEdge(const QList<LinkEdge>& edges, const NoteId& sourceId, const NoteId& targetId)
-{
-    for (const LinkEdge& edge : edges) {
-        if (edge.sourceId == sourceId && edge.targetId == targetId) {
-            return true;
-        }
-    }
-    return false;
 }
 
 } // namespace
@@ -38,6 +29,7 @@ LinkGraph NoteGraphBuilder::build(const QList<Note>& notes) const
         }
     }
 
+    QSet<QPair<NoteId, NoteId>> seenEdges;
     for (const Note& note : notes) {
         const QStringList targetTitles = m_extractor.extractLinks(note.markdown);
         for (const QString& title : targetTitles) {
@@ -47,7 +39,9 @@ LinkGraph NoteGraphBuilder::build(const QList<Note>& notes) const
                 continue;
             }
             const NoteId& targetId = it.value();
-            if (!hasEdge(graph.edges, note.id, targetId)) {
+            const QPair<NoteId, NoteId> edge{note.id, targetId};
+            if (!seenEdges.contains(edge)) {
+                seenEdges.insert(edge);
                 graph.edges.append(LinkEdge{note.id, targetId});
             }
         }

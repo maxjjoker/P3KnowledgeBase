@@ -1,6 +1,7 @@
 #pragma once
 
 #include <p3/Sprint2.h>
+#include "SqlCheck.h"
 
 #include <QString>
 
@@ -24,7 +25,7 @@ namespace p3 {
 // 注意：Qt SQL 连接绑定线程，同一实例的 rebuild/search 必须在同一线程调用。
 //
 // 本类不含 Q_OBJECT，不依赖 Widgets，可脱离窗口单独编译与验证。
-class SqliteSearchIndex final : public SearchIndex
+class SqliteSearchIndex final : public SearchIndex, public SqlProbe
 {
 public:
     SqliteSearchIndex();
@@ -46,6 +47,7 @@ public:
     [[nodiscard]] QString modeDescription() const;
     // 本机 SQLite / FTS5 / trigram 能力自述，写进验收记录用。
     [[nodiscard]] static QString engineReport();
+    [[nodiscard]] SqlCheck checkSql(bool current) const override;
 
 private:
     [[nodiscard]] StorageStatus ensureOpen();

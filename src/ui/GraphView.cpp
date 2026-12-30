@@ -9,14 +9,18 @@
 #include <QGraphicsPolygonItem>
 #include <QGraphicsScene>
 #include <QGraphicsSimpleTextItem>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QLineF>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
 #include <QPolygonF>
+#include <QPushButton>
 #include <QResizeEvent>
-#include <QVector2D>
+#include <QWheelEvent>
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -61,24 +65,55 @@ GraphView::GraphView(QWidget *parent)
     setRenderHint(QPainter::TextAntialiasing, true);
     setFrameShape(QFrame::NoFrame);
     setBackgroundBrush(QColor(0xFC, 0xFD, 0xFF));
-    setDragMode(QGraphicsView::NoDrag);
+    setDragMode(QGraphicsView::ScrollHandDrag);
     setTransformationAnchor(QGraphicsView::AnchorViewCenter);
     setResizeAnchor(QGraphicsView::AnchorViewCenter);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setMinimumSize(360, 300);
     m_scene->setSceneRect(0.0, 0.0, 660.0, 500.0);
+
+    // 统计和缩放控件固定在视口外，不被负坐标、平移和缩放影响。
+    m_toolbar = new QWidget(this);
+    m_toolbar->setObjectName(QStringLiteral("graphToolbar"));
+    m_toolbar->setStyleSheet(QStringLiteral(
+        "QWidget#graphToolbar { background: #F7F9FC; border-bottom: 1px solid #D5DFED; }"
+        "QLabel { color: #334862; font-size: 13px; }"
+        "QLabel#graphHint { color: #627591; font-size: 12px; }"
+        "QPushButton { background: white; color: #1D4ED8; font-size: 14px;"
+        " border: 1px solid #C7D7F1; border-radius: 6px; padding: 4px 8px; }"
+        "QPushButton:hover { background: #DBEAFE; }"));
+    auto *row = new QHBoxLayout(m_toolbar);
+    row->setContentsMargins(12, 8, 12, 8);
+    row->setSpacing(6);
+    m_summary = new QLabel(m_toolbar);
+    m_summary->setObjectName(QStringLiteral("graphSummary"));
+    row->addWidget(m_summary);
+    row->addStretch();
+    m_hint = new QLabel(QStringLiteral("点击节点打开笔记 · 滚轮缩放 · 拖动空白处"), m_toolbar);
+    m_hint->setObjectName(QStringLiteral("graphHint"));
+    row->addWidget(m_hint);
+    const auto addButton = [&](const QString &name, const QString &caption, const QString &tip) {
+        auto *button = new QPushButton(caption, m_toolbar);
+        button->setObjectName(name);
+        button->setToolTip(tip);
+        button->setAccessibleName(tip);
+        button->setCursor(Qt::PointingHandCursor);
+        row->addWidget(button);
+        return button;
+    };
+    connect(addButton(QStringLiteral("graphZoomOut"), QStringLiteral("−"), QStringLiteral("缩小")),
+            &QPushButton::clicked, this, [this] { zoomBy(0.8); });
+    connect(addButton(QStringLiteral("graphZoomIn"), QStringLiteral("+"), QStringLiteral("放大")),
+            &QPushButton::clicked, this, [this] { zoomBy(1.25); });
+    connect(addButton(QStringLiteral("graphFit"), QStringLiteral("复位"), QStringLiteral("显示整张图")),
+            &QPushButton::clicked, this, &GraphView::fitGraph);
+    setViewportMargins(0, m_toolbar->sizeHint().height(), 0, 0);
 }
 
 void GraphView::setGraph(const p3::LinkGraph &graph)
 {
-    m_scene->clear();
     m_positions.clear();
-    m_nodeCount = graph.nodes.size();
-    m_edgeCount = 0;
-    m_missingCount = graph.missing.size();
-    m_hasGraph = true;
-
     const int count = graph.nodes.size();
     for (int i = 0; i < count; ++i) {
         QPointF position = kCenter;
@@ -89,6 +124,30 @@ void GraphView::setGraph(const p3::LinkGraph &graph)
         }
         m_positions.insert(graph.nodes.at(i).id, position);
     }
+    drawGraph(graph);
+}
+
+void GraphView::setLayoutGraph(const p3::LinkGraph &graph, const p3::NodePositions &positions)
+{
+    m_positions.clear();
+    for (const auto &node : graph.nodes) {
+        const auto it = positions.constFind(node.id);
+        if (it == positions.cend() || !std::isfinite(it->x()) || !std::isfinite(it->y())) {
+            setGraph(graph);
+            return;
+        }
+        m_positions.insert(node.id, it.value());
+    }
+    drawGraph(graph);
+}
+
+void GraphView::drawGraph(const p3::LinkGraph &graph)
+{
+    m_scene->clear();
+    m_nodeCount = graph.nodes.size();
+    m_edgeCount = 0;
+    m_missingCount = graph.missing.size();
+    m_hasGraph = true;
 
     // 先画有效边（底层），再画节点（上层），箭头在目标节点边界处。
     for (const p3::LinkEdge &edge : graph.edges) {
@@ -112,13 +171,12 @@ void GraphView::setGraph(const p3::LinkGraph &graph)
             continue;
         }
 
-        const QVector2D delta(target - source);
-        const qreal length = delta.length();
+        const QPointF delta = target - source;
+        const qreal length = std::hypot(delta.x(), delta.y());
         if (length < 0.001) {
             continue;
         }
-        const QVector2D unit = delta / length;
-        const QPointF direction(unit.x(), unit.y());
+        const QPointF direction = delta / length;
         const QPointF start = source + direction * (kNodeRadius + 2.0);
         const QPointF tip = target - direction * kNodeRadius;
         QGraphicsLineItem *line = m_scene->addLine(
@@ -142,6 +200,7 @@ void GraphView::setGraph(const p3::LinkGraph &graph)
         node->setPen(QPen(kNodeBorder, 2.5));
         node->setZValue(2);
         node->setData(0, summary.id);
+        node->setCursor(Qt::PointingHandCursor);
         node->setToolTip(QStringLiteral("点击打开《%1》").arg(summary.id));
         m_scene->addItem(node);
 
@@ -158,20 +217,13 @@ void GraphView::setGraph(const p3::LinkGraph &graph)
         label->setZValue(3);
     }
 
-    QFont metaFont(QStringLiteral("Microsoft YaHei UI"));
-    metaFont.setPointSize(9);
-    auto *meta = m_scene->addSimpleText(
+    m_summary->setText(
         QStringLiteral("节点 %1  ·  有效边 %2  ·  缺页 %3")
             .arg(m_nodeCount)
             .arg(m_edgeCount)
-            .arg(m_missingCount),
-        metaFont);
-    meta->setBrush(QBrush(QColor(0x52, 0x62, 0x7A)));
-    meta->setPos(18.0, 14.0);
-    meta->setAcceptedMouseButtons(Qt::NoButton);
-    meta->setZValue(5);
+            .arg(m_missingCount));
 
-    if (count == 0) {
+    if (m_nodeCount == 0) {
         QFont emptyFont(QStringLiteral("Microsoft YaHei UI"));
         emptyFont.setPointSize(13);
         auto *empty = m_scene->addSimpleText(QStringLiteral("暂无可显示的笔记"), emptyFont);
@@ -183,7 +235,10 @@ void GraphView::setGraph(const p3::LinkGraph &graph)
         empty->setZValue(5);
     }
 
-    m_scene->setSceneRect(0.0, 0.0, 660.0, 500.0);
+    const QRectF content = m_scene->itemsBoundingRect();
+    QRectF minimum(0, 0, 420, 300);
+    minimum.moveCenter(content.center());
+    m_scene->setSceneRect(content.adjusted(-32, -32, 32, 32).united(minimum));
     fitGraph();
     viewport()->update();
 }
@@ -213,9 +268,31 @@ void GraphView::mousePressEvent(QMouseEvent *event)
 void GraphView::resizeEvent(QResizeEvent *event)
 {
     QGraphicsView::resizeEvent(event);
+    m_toolbar->setGeometry(0, 0, width(), viewportMargins().top());
+    m_hint->setVisible(width() >= 600);
     if (m_hasGraph) {
         fitGraph();
     }
+}
+
+void GraphView::wheelEvent(QWheelEvent *event)
+{
+    const auto delta = event->angleDelta().y();
+    if (delta && m_nodeCount) {
+        setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
+        zoomBy(delta > 0 ? 1.25 : 0.8);
+        setTransformationAnchor(QGraphicsView::AnchorViewCenter);
+        event->accept();
+        return;
+    }
+    QGraphicsView::wheelEvent(event);
+}
+
+void GraphView::zoomBy(qreal factor)
+{
+    const qreal next = std::clamp(m_zoom * factor, qreal(0.5), qreal(8.0));
+    scale(next / m_zoom, next / m_zoom);
+    m_zoom = next;
 }
 
 void GraphView::fitGraph()
@@ -224,4 +301,6 @@ void GraphView::fitGraph()
         return;
     }
     fitInView(m_scene->sceneRect(), Qt::KeepAspectRatio);
+    centerOn(m_scene->sceneRect().center());
+    m_zoom = 1.0;
 }

@@ -32,6 +32,8 @@ public:
     /*! 当前原文是否还没有对应的最新预览。 */
     bool isPreviewPending() const;
 
+    void insertAttachment(const QString &relativePath);
+
 public slots:
     /*!
      * 接收一条笔记正文，显示在左侧原文区并清空旧预览等待刷新。
@@ -54,6 +56,9 @@ signals:
      * B 不解析真实 ID、不判断缺页，由 A 的 openNote(id) 统一处理提示与未保存确认。
      */
     void linkActivated(const QString &title);
+
+    void importAttachmentRequested();
+    void attachmentActivated(const QString &relativePath);
 
 private slots:
     void handleEditorTextChanged();

@@ -1,0 +1,11 @@
+********* Start testing of TestRewriteLinks *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : TestRewriteLinks::initTestCase()
+PASS   : TestRewriteLinks::duplicateReferencesAndWhitespace()
+PASS   : TestRewriteLinks::preservesOtherContent()
+PASS   : TestRewriteLinks::innermostOpenerMatchesGraphRules()
+PASS   : TestRewriteLinks::unrepresentableDestination()
+PASS   : TestRewriteLinks::renameAndRebuildPreservesSelfAndIncomingEdges()
+PASS   : TestRewriteLinks::cleanupTestCase()
+Totals: 7 passed, 0 failed, 0 skipped, 0 blacklisted, 4ms
+********* Finished testing of TestRewriteLinks *********

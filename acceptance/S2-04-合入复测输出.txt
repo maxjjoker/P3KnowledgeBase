@@ -1,7 +1,7 @@
 ==== S2-04 SqliteSearchIndex 验收 ====
          测试根目录: <workspace>/work/s2-abcd-storage-tests/p3-s204-dICIlR
          引擎自述: QSQLITE 可用: 是 | 驱动: QSQLITE, QMIMER, QODBC, QPSQL | SQLite 3.49.1 | FTS5 可用 | trigram 可用
-         示例库: <workspace>/outputs/P3KnowledgeBase_Sprint2/tests/fixtures/sprint2
+         示例库: <workspace>/tests/fixtures/sprint2
 
 [阶段A] 从已保存笔记构建索引（A 的快照流程）
   [OK]   listNotes 成功

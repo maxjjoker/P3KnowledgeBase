@@ -1,6 +1,62 @@
+# 0.5.0 追加接口
+
+现行生产路径改用两个独立的进程。[服务端和请求协议](src/server/README.md) 说明后台生命周期及通信边界。旧的 C++ 存储接口保留用于服务端和单元测试，桌面入口只创建 Client。下文保留原有迭代规格。
+
+# 0.4.0 笔记管理补充规格
+
+以下规则优先于旧版的标题固定和不支持删除约定。其他接口与旧流程保留。
+
+- [Contracts.h](include/p3/Contracts.h) 为 NoteStore 增加 moveToTrash、listTrash、restoreNote、renameNote。TrashEntry 保存 token、原始 id 和 deletedAt。LinkRewriter 逐篇接收正文并返回改写后的文本。
+- [窗口](src/app/NoteManagement.cpp) 先询问未保存草稿，再用磁盘数据核对目标，统计去重后的其他引用来源。取消对话框不会触发对应管理操作。删除和恢复只移动 Markdown，不删除附件。成功后更新列表、已提交搜索、反链、图谱和打开的笔记。
+- [改写](src/core/MarkdownLinkExtractor.cpp) 与建图共用语法。标题按 trim 和 toCaseFolded 匹配，逐处改写并保留外围空格。新名称不可为空、重名、含方括号或违反文件名规则。普通文字、正文标题中的非双链文字、附件路径和回收站副本不变。
+- [文件实现](src/storage/FileNoteManagement.cpp) 在库内 .trash/ 下按时间和 UUID 保留删除版本。恢复原文件时检查同名、链接重定向和记录格式。写操作与保存共用锁，核对已打开版本，重命名前先准备暂存文件，提交失败时尝试逆序回滚。异常断电不提供自动恢复。
+- [本版验证记录](sprint3/reports/0.4/README.md) 包含截图、已知限制和测试日志。
+
+# Sprint 3 整合版 · 0.3.0
+
+## 本轮变更说明
+
+交付使用 [MainWindow](src/app/MainWindow.cpp) 连接编辑器、搜索、反链和图谱。[main.cpp](src/app/main.cpp) 在同一个库下装配真实存储、SQLite、关系构建、布局和附件服务。文件选择、调用系统阅读器可以在测试中替换。生产启动不注入模拟回调。
+
+- 为解决大库逐篇扫描目录的问题，[Contracts.h](include/p3/Contracts.h) 在 NoteStore 中增加两个有默认实现的虚方法，保留旧方法和已有参数。各模块随工程一起重新编译。
+- `loadListedNote(const NoteSummary&) const` 只在本次 `listNotes()` 校验目录、重名冲突并给出真实 ID 后使用。默认调用 `loadNote(entry.id)`。文件实现再次检查 ID、文件类型和可读性。单篇打开仍做折叠匹配。任何一篇失败都不发布不完整快照。
+- `updateNote(const Note&, const QString& expectedMarkdown)` 以加载时原始 Markdown 为基准。文件实现持有写锁时核对磁盘内容，不匹配则返回 `NameConflict`，界面保留当前草稿。编辑器另存换行归一化的基准，仅用于判断本地是否修改。此保护不能替代多用户同步。
+- 保留全量索引重建。节点 ID、标题、有向边和缺页数不变时复用图谱视图。数据刷新失败会清空旧图，重试成功后重绘。编辑搜索词会清空旧结果并撤销先前查询。双链用原始标题跳转，避免 Markdown 标点改变目标。
+- 附件导入和解析校验后缀及文件头，文件分块暂存后再改名。绝对路径只在选源和解析成功后用于本地打开。正文和存储格式保持 v1。没有自动清理孤立附件或附件内容索引。
+
+以下保留开工时的共享接口、示例和历史要求。完成情况以 [分工表](Tasks.md) 和 [验收记录](sprint3/reports/A/README.md) 为准。
+
+---
+
+# Sprint 3 共享约定 · v1
+
+本轮沿用前两轮的 NoteId、NoteStore、LinkGraph、搜索及保存时机。新增 [Sprint3.h](include/p3/Sprint3.h)。为让图谱绘制与布局算法分开测试、让知识库复制后仍能打开附件，约定下列坐标与相对路径。文件名、方法名和参数按本节实现。若需调整，先由 A 同步此处和共享头，再通知全组。
+
+## 图谱 · C 计算，A 转交，B 绘制
+
+- C 在 `src/core/ForceDirectedLayout.h` 定义 `p3::ForceDirectedLayout final : public GraphLayout`，可默认构造。实现 `NodePositions layout(const LinkGraph& graph) const override`，加入 `p3_core`。同一输入以固定顺序初始化和迭代，有限轮停止，斥力分开节点，有效边提供引力，避免除零。自环不拉动自身，缺页不建点。无需引入外部库。
+- `NodePositions` 按真实 ID 给出节点中心，单位是 QGraphicsScene 场景单位，允许负值和原点。空图返回空映射，单点在原点。包括孤立点，每个真实 ID 恰有一个有限坐标。固定四篇样例任意两中心相距至少 110，兼顾现有半径 43 和箭头。用 `contains` 判缺失。相同输入重复结果每轴相差不超过 0.01。
+- B 在全局 `GraphView` 保留旧 `setGraph(const p3::LinkGraph&)`，新增公开方法 `void setLayoutGraph(const p3::LinkGraph& graph, const p3::NodePositions& positions)`。按 ID 使用给定场景坐标，重算场景边界并留出标签、自环和统计行空间。坐标缺失或非有限时整图回退旧圆形布局。新图完全替换旧图。保留 `openRequested` 和 `nodePosition`。
+- A 在 `MainWindow::refreshSavedNotes` 成功后把同一份图和布局交给 B，失败清空并可重试。点击仍走 `openNote`。集成测试核对传入的真实坐标，避免仅凭节点数误判。参考模拟值为 Qt入门 (0,0)、事件循环 (220,0)、信号槽 (110,180)、资料卡 (-180,80)。这些值只用于界面测试。
+
+## 附件 v1 · B 发出意图，A 调度，D 读写
+
+1. B 在全局 `NoteEditorPanel`（`src/ui/noteditorpanel.h`）新增信号 `void importAttachmentRequested()`、`void attachmentActivated(const QString& relativePath)` 和公开方法 `void insertAttachment(const QString& relativePath)`。按钮对象名 `importAttachmentButton`。沿用手动刷新，插入仅修改草稿，可撤销。原文用普通 Markdown 链接 `[附件](attachments/0123456789abcdef0123456789abcdef.png)`。附件不用双括号，也不用图片内嵌语法。
+2. A 只在有打开笔记时用文件对话框取得本地源路径，取消无副作用。依次调用 D 导入、成功后调用 B 插入。导入成功即复制，笔记仍要显式保存。舍弃草稿可能留下未引用副本，本轮不自动删除，避免误删其他笔记正在引用的文件。
+3. D 在 `src/storage/FileAttachmentStore.h` 定义 `p3::FileAttachmentStore final : public AttachmentStore`，构造为 `explicit FileAttachmentStore(const QString& libraryDir)`，加入 `p3_storage`。`StorageResult<QString> importFile(const QString& sourcePath) override` 仅接收可读的普通本地 PNG、JPG、JPEG、PDF 文件。扩展名转小写，复制到已存在库下的 `attachments/`，按需创建该子目录，文件名用 32 位小写十六进制 UUID（无连字符）加后缀。不得覆盖同名目标。写入失败清理本次残件，保留源和已有文件，返回错误。成功的 value 是使用正斜杠的库内相对路径。
+4. B 保持 QTextBrowser 自动打开关闭。预览点击附件时将校验过的相对路径以局部副本发出一次，保留原双链逻辑。`p3::isAttachmentPath` 只检查字面格式，禁止直接打开 URL。D 的 `StorageResult<QString> resolve(const QString& relativePath) const override` 还要检查实际目录和文件，拒绝越界路径、符号链接及目录联接绕出库，成功只返回真实存在、可读的库内普通文件的绝对路径。A 在用户点击且解析成功后才以 `QUrl::fromLocalFile` 请求系统打开。失败提示，保留当前笔记和草稿。自动测试替换打开动作，不启动外部程序。
+5. D 复用 `StorageStatus`。缺文件用 `NotFound`，非法路径、类型或读取失败用 `ReadFailed`，复制失败用 `WriteFailed`，冲突无法重试时用 `NameConflict`。失败时 value 为空，message 可读。成功后仍按原有 Markdown 标题和正文索引，不读取附件内容。保存前、保存失败和预览时不重建，成功修改后按 S2 全量重建。
+6. A 在 `src/app/` 内安排服务生命周期，保留原主窗口构造方式及旧测试。实际布局和附件服务由 A 装配，B 不链接 C、D，C 和 D 不依赖 Widgets。业务实现交回前，按上述接口在各自测试中模拟。
+
+## 验收入口
+
+使用 `tests/fixtures/sprint3/library` 的副本，导入文件在旁边的 `input`。见 [验收清单](sprint3/Acceptance.md)。原三篇 `sprint2` 样例继续供既有测试使用。下文为历史规格。
+
+---
+
 # P3 第二轮接口草案
 
-首批任务见 [Tasks.md](Tasks.md)。`include/p3/Contracts.h` 继续定义第一轮的 Note、NoteId、NoteStore 和 NoteNavigator。第二轮新增类型与服务接口见 [Sprint2.h](include/p3/Sprint2.h)。以下内容供全组确认。
+第二轮任务见 [当时的任务表](sprint3/Tasks-Sprint2.md)。`include/p3/Contracts.h` 继续定义第一轮的 Note、NoteId、NoteStore 和 NoteNavigator。第二轮新增类型与服务接口见 [Sprint2.h](include/p3/Sprint2.h)。以下内容供全组确认。
 
 ## A 统一提供输入
 

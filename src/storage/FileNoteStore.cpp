@@ -51,14 +51,16 @@ bool isReservedName(const QString& name)
 } // namespace
 
 FileNoteStore::FileNoteStore(const QString& libraryDir)
-    : dir_(QDir(libraryDir).absolutePath())
+    : dir_(QDir(libraryDir).absolutePath()),
+      validRoot_(!libraryDir.isEmpty() && !libraryDir.contains(QChar::Null))
 {
 }
 
 bool FileNoteStore::isLibraryUsable() const
 {
     const QFileInfo info(dir_.absolutePath());
-    return info.exists() && info.isDir() && info.isWritable();
+    return validRoot_ && info.exists() && info.isDir() && info.isWritable()
+        && !info.isSymLink() && !info.isJunction();
 }
 
 StorageStatus FileNoteStore::checkNoteId(const QString& id)
@@ -112,7 +114,7 @@ StorageStatus FileNoteStore::collectIds(QStringList* ids) const
     ids->clear();
 
     const QFileInfo dirInfo(dir_.absolutePath());
-    if (!dirInfo.exists() || !dirInfo.isDir() || !dirInfo.isReadable()) {
+    if (!validRoot_ || !dirInfo.exists() || !dirInfo.isDir() || !dirInfo.isReadable()) {
         return makeStatus(StorageError::ReadFailed,
                           QStringLiteral("知识库目录不存在或不可读取：%1").arg(dir_.absolutePath()));
     }
@@ -224,32 +226,56 @@ StorageResult<Note> FileNoteStore::loadNote(const NoteId& id) const
         return result;
     }
 
-    // 实际读取使用库内原有大小写的文件名。
-    QFile file(pathForId(found.first()));
+    return loadListedNote({found.first(), found.first()});
+}
+
+StorageResult<Note> FileNoteStore::loadListedNote(const NoteSummary& entry) const
+{
+    StorageResult<Note> result;
+    const auto idCheck = checkNoteId(entry.id);
+    if (!idCheck.ok()) return {{}, idCheck};
+    const QFileInfo info(pathForId(entry.id));
+    if (!info.exists()) {
+        return {{}, {StorageError::NotFound, QStringLiteral("笔记已被删除或改名。")}};
+    }
+    if (!info.isFile() || info.isSymLink() || info.isJunction()) {
+        return {{}, {StorageError::ReadFailed, QStringLiteral("笔记必须是普通文件。")}};
+    }
+    QFile file(info.absoluteFilePath());
     if (!file.open(QIODevice::ReadOnly)) {
         result.status = makeStatus(
             StorageError::ReadFailed,
-            QStringLiteral("读取笔记《%1》失败：%2").arg(found.first(), file.errorString()));
+            QStringLiteral("读取笔记《%1》失败：%2").arg(entry.id, file.errorString()));
         return result;
     }
     const QByteArray raw = file.readAll();
     if (file.error() != QFile::NoError) {
         result.status = makeStatus(
             StorageError::ReadFailed,
-            QStringLiteral("读取笔记《%1》时中断：%2").arg(found.first(), file.errorString()));
+            QStringLiteral("读取笔记《%1》时中断：%2").arg(entry.id, file.errorString()));
         return result;
     }
     file.close();
 
     Note note;
-    note.id = found.first();
-    note.title = found.first();
+    note.id = entry.id;
+    note.title = entry.id;
     note.markdown = QString::fromUtf8(raw);
     result.value = note;
     return result;
 }
 
 StorageStatus FileNoteStore::saveNote(const Note& note, SaveMode mode)
+{
+    return writeNote(note, mode, nullptr);
+}
+
+StorageStatus FileNoteStore::updateNote(const Note& note, const QString& expectedMarkdown)
+{
+    return writeNote(note, SaveMode::UpdateExisting, &expectedMarkdown);
+}
+
+StorageStatus FileNoteStore::writeNote(const Note& note, SaveMode mode, const QString* expectedMarkdown)
 {
     const StorageStatus idCheck = checkNoteId(note.id);
     if (!idCheck.ok()) {
@@ -262,10 +288,8 @@ StorageStatus FileNoteStore::saveNote(const Note& note, SaveMode mode)
     }
 
     QLockFile lock(dir_.filePath(QStringLiteral(".p3-write.lock")));
-    if (!lock.tryLock(0)) {
-        return makeStatus(StorageError::WriteFailed,
-                          QStringLiteral("无法获得知识库写入权限，目录可能不可写或正在保存。请重试。"));
-    }
+    const auto locked = lockForWrite(lock);
+    if (!locked.ok()) return locked;
 
     QStringList ids;
     const StorageStatus scanned = scanIds(&ids);
@@ -296,6 +320,13 @@ StorageStatus FileNoteStore::saveNote(const Note& note, SaveMode mode)
 
     // 目标文件名沿用库内原有大小写，避免更新时产生第二个折叠同名文件。
     const QString targetId = found.isEmpty() ? note.id : found.first();
+    if (expectedMarkdown) {
+        // Compare the original disk text, not the editor's newline-normalized copy.
+        const auto current = loadListedNote({targetId, targetId});
+        if (!current.ok()) return current.status;
+        if (targetId != note.id || current.value.markdown != *expectedMarkdown)
+            return editConflict();
+    }
     const QString targetPath = pathForId(targetId);
     const QByteArray payload = note.markdown.toUtf8();
 

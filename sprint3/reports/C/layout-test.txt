@@ -1,0 +1,31 @@
+********* Start testing of TestForceDirectedLayout *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : TestForceDirectedLayout::initTestCase()
+PASS   : TestForceDirectedLayout::emptySinglePair()
+QINFO  : TestForceDirectedLayout::edgeChangesDistance() distance(0,1) with edge 0->1 vs 0->2: 156.248 241.93
+PASS   : TestForceDirectedLayout::edgeChangesDistance()
+PASS   : TestForceDirectedLayout::ignoresLoopsAndUnknownIds()
+QINFO  : TestForceDirectedLayout::fixedLibrary() Qt入门 QPointF(68.7701,-51.2604)
+QINFO  : TestForceDirectedLayout::fixedLibrary() 事件循环 QPointF(-74.4474,19.4888)
+QINFO  : TestForceDirectedLayout::fixedLibrary() 信号槽 QPointF(-61.432,-134.497)
+QINFO  : TestForceDirectedLayout::fixedLibrary() 资料卡 QPointF(97.7108,187.652)
+QINFO  : TestForceDirectedLayout::fixedLibrary() closest centers: 154.535
+PASS   : TestForceDirectedLayout::fixedLibrary()
+QINFO  : TestForceDirectedLayout::denseClusters() fully connected 96 nodes, closest centers: 116
+PASS   : TestForceDirectedLayout::denseClusters()
+QINFO  : TestForceDirectedLayout::manyReferences() 2048 linked notes with repeated references, build (ms) 7.4028
+PASS   : TestForceDirectedLayout::manyReferences()
+QINFO  : TestForceDirectedLayout::scale(small) n = 32 elapsed (ms) 2.0594
+QINFO  : TestForceDirectedLayout::scale(small) closest centers: 116
+PASS   : TestForceDirectedLayout::scale(small)
+QINFO  : TestForceDirectedLayout::scale(medium) n = 256 elapsed (ms) 11.0106
+QINFO  : TestForceDirectedLayout::scale(medium) closest centers: 116
+PASS   : TestForceDirectedLayout::scale(medium)
+QINFO  : TestForceDirectedLayout::scale(large) n = 1024 elapsed (ms) 14.6026
+QINFO  : TestForceDirectedLayout::scale(large) closest centers: 116
+PASS   : TestForceDirectedLayout::scale(large)
+QINFO  : TestForceDirectedLayout::scale(stress) n = 4096 elapsed (ms) 58.69
+PASS   : TestForceDirectedLayout::scale(stress)
+PASS   : TestForceDirectedLayout::cleanupTestCase()
+Totals: 12 passed, 0 failed, 0 skipped, 0 blacklisted, 174ms
+********* Finished testing of TestForceDirectedLayout *********

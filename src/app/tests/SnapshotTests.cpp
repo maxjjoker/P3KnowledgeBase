@@ -83,20 +83,20 @@ public:
         return FileNoteStore::listNotes();
     }
 
-    p3::StorageResult<p3::Note> loadNote(const p3::NoteId& id) const override
+    p3::StorageResult<p3::Note> loadListedNote(const p3::NoteSummary& entry) const override
     {
-        if (id == unreadable) {
+        if (entry.id == unreadable) {
             return {{}, {p3::StorageError::ReadFailed, QStringLiteral("模拟读取故障")}};
         }
-        return FileNoteStore::loadNote(id);
+        return FileNoteStore::loadListedNote(entry);
     }
 
-    p3::StorageStatus saveNote(const p3::Note& note, p3::SaveMode mode) override
+    p3::StorageStatus updateNote(const p3::Note& note, const QString& expected) override
     {
         if (failWrite) {
             return {p3::StorageError::WriteFailed, QStringLiteral("模拟写入故障")};
         }
-        return FileNoteStore::saveNote(note, mode);
+        return FileNoteStore::updateNote(note, expected);
     }
 
     QString unreadable;

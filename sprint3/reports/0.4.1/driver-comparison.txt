@@ -1,0 +1,11 @@
+﻿Win64 | sqldrivers/qsqlite.dll
+QSqlDatabase::drivers() = QList("QSQLITE")
+已创建 p3-check.sqlite  ·  8192 字节
+probe  ·  id = 1  ·  title = 知识库自检  ·  读回 1 行
+note  ·  4 篇  ·  首行《Qt入门》  ·  FTS5
+
+Win64 | without sqldrivers/qsqlite.dll
+QSqlDatabase::drivers() = QList()
+QSQLITE driver not loaded
+请检查程序目录的 sqldrivers/qsqlite.dll 与 Qt 版本，完整解压后重启。
+搜索索引重建失败，SQLite 驱动不可用，无法建立全文索引。QSQLITE 可用: 否 | 驱动:

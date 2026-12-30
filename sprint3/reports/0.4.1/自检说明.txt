@@ -1,0 +1,26 @@
+P3 知识库 0.4.1  |  SQLite 运行时自检
+
+现场演示
+将 Windows 包全部解压到新的可写目录。双击“演示SQLite自检.cmd”，程序加载四篇示例笔记并自动显示检测结果。
+已打开主程序时，点击左下角“SQLite 自检”。点击“重新检测”会重新执行文件读写，点击“复制结果”可复制本次数据。
+用 Qt Creator 调试时，main.cpp 里的 qDebug() << QSqlDatabase::drivers(); 会将可见驱动列表输出到“应用程序输出”。
+
+答辩时可以这样讲
+编译时我们链接 Qt6::Sql，运行时 Qt 才从插件目录查找数据库驱动。这里把 QSqlDatabase::drivers() 的实际返回值显示出来。
+当列表含 QSQLITE 时，我们还会创建一个临时 SQLite 文件，建 probe 表，写入一行带随机标识的数据。关闭后以只读方式重新打开，核对标题和随机标识。
+最后直接从应用正在用的 note 表查询笔记数量和首行标题。点击“完成”，新建一篇“现场验证”并保存，再点“SQLite 自检”，原始示例从 4 篇变成 5 篇。回收该笔记后再查，数量回到 4 篇。
+Markdown 文件持久保存笔记，搜索用 SQLite 内存数据库和 FTS5。检测用的磁盘文件在临时目录，检查结束即清理。关闭程序不会丢失笔记。
+
+本机验证
+完整运行包显示 QList("QSQLITE")。Qt Creator 环境下可能还会显示其他驱动。判断时检查是否包含 QSQLITE。
+另一个隔离副本未装 sqldrivers/qsqlite.dll，显示空列表并提示 QSQLITE driver not loaded。不需要为演示去更改正式包里的 DLL。
+启动前检查 Qt6Sql.dll 与 sqldrivers/qsqlite.dll 是否一同部署。仅提取脚本时，必须先完整解压。
+使用 --check-sql 可向标准输出写入自检结果并退出，成功返回 0，检测失败返回 2。指定示例库的命令如下。
+P3KnowledgeBase.exe --library demo --check-sql
+
+源码位置
+CMakeLists.txt 以及 src/storage/CMakeLists.txt 负责链接 Qt6::Sql。
+src/app/main.cpp 负责启动和调试输出。src/app/SqlDiagnostics.cpp 负责显示结果。
+src/storage/SqlCheck.cpp 负责创建文件、写入、重开、查询真实索引。
+src/app/tests/SqlCheckTests.cpp 验证空库、驱动、索引、窗口按钮以及草稿保护。
+本次提交附 0.4.2 版文档。自检演示详见说明书第 8 页与答辩稿第 6 页。

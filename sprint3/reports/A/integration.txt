@@ -1,0 +1,18 @@
+********* Start testing of Sprint3Tests *********
+Config: Using QtTest library 6.8.3, Qt 6.8.3 (x86_64-little_endian-llp64 shared (dynamic) release build; by GCC 13.1.0), windows 11
+PASS   : Sprint3Tests::initTestCase()
+PASS   : Sprint3Tests::attachmentEntry()
+QINFO  : Sprint3Tests::fullWorkflowAndRelocation() "Qt%E5%85%A5%E9%97%A8" QPointF(68.7701,-51.2604)
+QINFO  : Sprint3Tests::fullWorkflowAndRelocation() "%E4%BA%8B%E4%BB%B6%E5%BE%AA%E7%8E%AF" QPointF(-74.4474,19.4888)
+QINFO  : Sprint3Tests::fullWorkflowAndRelocation() "%E4%BF%A1%E5%8F%B7%E6%A7%BD" QPointF(-61.432,-134.497)
+QINFO  : Sprint3Tests::fullWorkflowAndRelocation() "%E8%B5%84%E6%96%99%E5%8D%A1" QPointF(97.7108,187.652)
+QINFO  : Sprint3Tests::fullWorkflowAndRelocation() After relocation and restart: 0 queue hits, 2 edges, 1 backlink, 5 local URL calls
+PASS   : Sprint3Tests::fullWorkflowAndRelocation()
+PASS   : Sprint3Tests::failedAttachmentActionsPreserveDraft()
+PASS   : Sprint3Tests::changedFileKeepsBothVersions()
+PASS   : Sprint3Tests::readCatalogOnceAndRecover()
+PASS   : Sprint3Tests::shortcutsAndStableLayout()
+PASS   : Sprint3Tests::emptyLibraryAndDuplicateTitle()
+PASS   : Sprint3Tests::cleanupTestCase()
+Totals: 9 passed, 0 failed, 0 skipped, 0 blacklisted, 1907ms
+********* Finished testing of Sprint3Tests *********

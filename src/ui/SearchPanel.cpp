@@ -243,6 +243,7 @@ void SearchPanel::showError(const QString &message)
 void SearchPanel::submitSearch()
 {
     const QString query = m_input->text().trimmed();
+    m_submittedQuery = query;
     if (query.isEmpty()) {
         clearResultItems();
         m_results->hide();
@@ -254,20 +255,22 @@ void SearchPanel::submitSearch()
 
 void SearchPanel::handleInputChanged(const QString &text)
 {
-    if (!text.trimmed().isEmpty()) {
-        m_hadNonEmptyInput = true;
+    const QString query = text.trimmed();
+    const bool cleared = query.isEmpty() && m_hadNonEmptyInput;
+    m_hadNonEmptyInput = !query.isEmpty();
+    if (!cleared && (m_submittedQuery.isEmpty() || m_submittedQuery == query)) {
         return;
     }
 
+    // 编辑已提交的词时先撤销该查询。之后打字不发查询，直到再次提交。
+    m_submittedQuery.clear();
     clearResultItems();
     m_results->hide();
-    setEmptyState(QStringLiteral("输入关键词后按回车，结果会显示在这里。"), QStringLiteral("hint"));
+    setEmptyState(query.isEmpty() ? QStringLiteral("输入关键词后按回车，结果会显示在这里。")
+                                  : QStringLiteral("关键词已修改，按回车重新搜索。"),
+                  QStringLiteral("hint"));
     setFeedback(QStringLiteral("等待搜索"), QStringLiteral("idle"));
-    if (m_hadNonEmptyInput) {
-        m_hadNonEmptyInput = false;
-        // 清空输入本身也代表查询"空字符串"：A 收到后清除当前查询和旧结果。
-        emit searchRequested(QString());
-    }
+    emit searchRequested(QString());
 }
 
 void SearchPanel::clearResultItems()

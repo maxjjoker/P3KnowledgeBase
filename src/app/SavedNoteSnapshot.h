@@ -8,6 +8,13 @@ struct SnapshotConsumers {
     const p3::LinkGraphBuilder* graph = nullptr;
 };
 
+class SnapshotSource {
+public:
+    virtual ~SnapshotSource() = default;
+    virtual p3::StorageStatus fetch(QList<p3::NoteSummary>&, QList<p3::Note>&, p3::LinkGraph&) const = 0;
+    virtual p3::StorageResult<QList<p3::SearchHit>> query(const QString&) const = 0;
+};
+
 class SavedNoteSnapshot {
 public:
     explicit SavedNoteSnapshot(SnapshotConsumers consumers = {});
@@ -22,6 +29,7 @@ public:
     [[nodiscard]] const QList<p3::NoteSummary>& catalog() const { return m_catalog; }
 
 private:
+    const SnapshotSource* m_remote = nullptr;
     SnapshotConsumers m_consumers;
     QList<p3::NoteSummary> m_catalog;
     QList<p3::Note> m_notes;

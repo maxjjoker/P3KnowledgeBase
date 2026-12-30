@@ -17,8 +17,10 @@ if(NOT TARGET Qt6::Sql)
 endif()
 
 add_library(p3_storage STATIC
-    FileNoteStore.cpp FileNoteStore.h
-    SqliteSearchIndex.cpp SqliteSearchIndex.h)
+    FileNoteStore.cpp FileNoteStore.h FileNoteManagement.cpp
+    FileAttachmentStore.cpp FileAttachmentStore.h
+    SqliteSearchIndex.cpp SqliteSearchIndex.h
+    SqlCheck.cpp SqlCheck.h)
 target_include_directories(p3_storage PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(p3_storage PUBLIC p3_contracts Qt6::Sql)
 set_target_properties(p3_storage PROPERTIES CXX_EXTENSIONS OFF)
@@ -32,7 +34,16 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     add_executable(FileNoteStoreTests tests/FileNoteStoreTests.cpp)
     add_executable(FixturesCheck tests/FixturesCheck.cpp)
     add_executable(SearchIndexTests tests/SearchIndexTests.cpp)
-    foreach(test_target IN ITEMS FileNoteStoreTests FixturesCheck SearchIndexTests)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(AttachmentTests tests/AttachmentTests.cpp)
+    target_link_libraries(AttachmentTests PRIVATE Qt6::Test)
+    set_target_properties(AttachmentTests PROPERTIES AUTOMOC ON)
+    add_executable(NoteManagementTests tests/NoteManagementTests.cpp)
+    target_link_libraries(NoteManagementTests PRIVATE Qt6::Test)
+    set_target_properties(NoteManagementTests PROPERTIES AUTOMOC ON)
+    add_test(NAME NoteManagement COMMAND NoteManagementTests)
+    set_tests_properties(NoteManagement PROPERTIES TIMEOUT 45)
+    foreach(test_target IN ITEMS FileNoteStoreTests FixturesCheck SearchIndexTests AttachmentTests NoteManagementTests)
         target_link_libraries(${test_target} PRIVATE p3_storage)
         set_target_properties(${test_target} PROPERTIES CXX_EXTENSIONS OFF)
         if(MSVC)
@@ -47,4 +58,7 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     add_test(NAME S2-04-SearchIndex COMMAND SearchIndexTests "${CMAKE_CURRENT_BINARY_DIR}")
     set_tests_properties(S2-04-SearchIndex PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    add_test(NAME S3-04-06-Attachments COMMAND AttachmentTests)
+    set_tests_properties(S3-04-06-Attachments PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../.." TIMEOUT 45)
 endif()

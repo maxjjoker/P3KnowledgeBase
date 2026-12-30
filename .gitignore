@@ -4,6 +4,11 @@
 /CMakeLists.txt.user*
 /CMakeUserPresets.json
 
+/dist/
+/build-s3-*/
+/build-demo-*/
+/.qtcreator/
+
 # Local builds, caches and private notes
 /dist/
 /.env

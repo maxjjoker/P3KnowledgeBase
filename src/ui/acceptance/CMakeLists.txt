@@ -71,3 +71,13 @@ add_test(NAME p3_b_sprint2_tests COMMAND p3_b_sprint2_tests)
 set_tests_properties(p3_b_sprint2_tests PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 )
+
+add_executable(p3_b_sprint3_tests tst_b_sprint3.cpp)
+target_link_libraries(p3_b_sprint3_tests PRIVATE p3_ui Qt6::Test)
+if(MSVC)
+    target_compile_options(p3_b_sprint3_tests PRIVATE /utf-8 /W4)
+else()
+    target_compile_options(p3_b_sprint3_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME p3_b_sprint3_tests COMMAND p3_b_sprint3_tests)
+set_tests_properties(p3_b_sprint3_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

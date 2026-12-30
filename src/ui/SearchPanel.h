@@ -46,5 +46,6 @@ private:
     QLabel *m_feedbackLabel = nullptr;
     QListWidget *m_results = nullptr;
     QLabel *m_emptyLabel = nullptr;
+    QString m_submittedQuery;
     bool m_hadNonEmptyInput = false;
 };

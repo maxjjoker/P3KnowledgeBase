@@ -1,10 +1,12 @@
 #include "noteditorpanel.h"
+#include <p3/Sprint3.h>
 
 #include <QColor>
 #include <QFont>
 #include <QFontDatabase>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QImage>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -12,14 +14,34 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStyle>
+#include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextBrowser>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QUrl>
+#include <QUuid>
 #include <QVBoxLayout>
 
 namespace {
+
+// 防止预览 Markdown 图片时 Qt 隐式加载本地或远程文件。
+// 返回有效占位图，避免图像处理器在资源为空时重试原路径。
+class NotePreview final : public QTextBrowser
+{
+public:
+    using QTextBrowser::QTextBrowser;
+
+    QVariant loadResource(int type, const QUrl &) override
+    {
+        if (type == QTextDocument::ImageResource) {
+            QImage blank(1, 1, QImage::Format_ARGB32);
+            blank.fill(Qt::transparent);
+            return blank;
+        }
+        return QByteArray{};
+    }
+};
 
 const char *const kPanelStyle = R"QSS(
 QWidget#noteEditorPanel {
@@ -83,10 +105,22 @@ QPushButton#refreshPreviewButton:pressed {
     background-color: #1E40AF;
     border-color: #1E3A8A;
 }
-QPushButton#refreshPreviewButton:focus {
+QPushButton#importAttachmentButton {
+    color: #1D4ED8;
+    background-color: #FFFFFF;
+    border: 1px solid #B8CDF2;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 14px;
+    font-weight: bold;
+}
+QPushButton#importAttachmentButton:hover {
+    background-color: #DBEAFE;
+}
+QPushButton#importAttachmentButton:focus, QPushButton#refreshPreviewButton:focus {
     border: 2px solid #93C5FD;
 }
-QPushButton#refreshPreviewButton:disabled {
+QPushButton#importAttachmentButton:disabled, QPushButton#refreshPreviewButton:disabled {
     background-color: #CBD5E1;
     border-color: #CBD5E1;
     color: #F8FAFC;
@@ -119,12 +153,44 @@ QSplitter::handle {
 }
 )QSS";
 
-// 在渲染后的纯文本上直接给 [[目标]] 加锚点，原文里的方括号保持可见。
-// 扫描规则与 p3::MarkdownLinkExtractor 对齐；不负责解析真实 ID。
-void decoratePreviewLinks(QTextDocument *document, QHash<QString, QString> *targets)
+// Qt 的 Markdown 渲染器在部分桌面主题下不突出附件链接。
+void highlightAttachments(QTextDocument *document)
+{
+    QList<QTextCursor> anchors;
+    for (auto block = document->begin(); block.isValid(); block = block.next()) {
+        for (auto it = block.begin(); !it.atEnd(); ++it) {
+            const auto fragment = it.fragment();
+            if (!fragment.isValid() || !p3::isAttachmentPath(fragment.charFormat().anchorHref())) {
+                continue;
+            }
+            QTextCursor cursor(document);
+            cursor.setPosition(fragment.position());
+            cursor.setPosition(fragment.position() + fragment.length(), QTextCursor::KeepAnchor);
+            anchors.append(cursor);
+        }
+    }
+    // 遍历完成后再更新字符样式，避免修改文档令迭代器失效。
+    QTextCharFormat style;
+    style.setForeground(QColor(0x04, 0x78, 0x57));
+    style.setFontUnderline(true);
+    style.setFontWeight(QFont::DemiBold);
+    for (auto &cursor : anchors) {
+        cursor.mergeCharFormat(style);
+    }
+}
+
+// 在原文中按核心模块的规则识别双链，避免 Markdown 将 __课程__ 当成加粗。
+// 每次刷新使用独立标识，正文中的普通文字和手写 p3link 链接不能冒充双链。
+void renderMarkdown(QTextDocument *document, const QString &text, QHash<QString, QString> *targets)
 {
     targets->clear();
-    const QString text = document->toPlainText();
+    QString prefix;
+    do {
+        prefix = QStringLiteral("P3") + QUuid::createUuid().toString(QUuid::Id128);
+    } while (text.contains(prefix));
+    QHash<QString, QString> rawTitles;
+    QString masked;
+    int copied = 0;
     int searchFrom = 0;
     while (searchFrom < text.size()) {
         const int open = text.indexOf(QStringLiteral("[["), searchFrom);
@@ -149,21 +215,38 @@ void decoratePreviewLinks(QTextDocument *document, QHash<QString, QString> *targ
             && !raw.contains(QLatin1Char('\n'))
             && !raw.contains(QLatin1Char('\r'));
         if (valid) {
-            const QString href = QStringLiteral("p3link://note/%1").arg(targets->size());
-            targets->insert(href, title);
-
-            QTextCursor cursor(document);
-            cursor.setPosition(open);
-            cursor.setPosition(close + 2, QTextCursor::KeepAnchor);
-            QTextCharFormat format = cursor.charFormat();
-            format.setAnchor(true);
-            format.setAnchorHref(href);
-            format.setForeground(QColor(0x1D, 0x4E, 0xD8));
-            format.setFontUnderline(true);
-            format.setFontWeight(QFont::DemiBold);
-            cursor.mergeCharFormat(format);
+            const QString marker = prefix + QString::number(rawTitles.size()) + QLatin1Char('Z');
+            rawTitles.insert(marker, raw);
+            masked += QStringView(text).mid(copied, open - copied);
+            masked += marker;
+            copied = close + 2;
         }
         searchFrom = close + 2;
+    }
+    masked += QStringView(text).mid(copied);
+    document->setMarkdown(masked, QTextDocument::MarkdownDialectGitHub);
+    if (rawTitles.isEmpty()) {
+        return;
+    }
+
+    // 在渲染结果中只还原当前正文生成的标记。保留标题中的空格和所有 Markdown 字符。
+    const QRegularExpression markerPattern(prefix + QStringLiteral("[0-9]+Z"));
+    QTextCursor cursor(document);
+    while (!(cursor = document->find(markerPattern, cursor, QTextDocument::FindCaseSensitively)).isNull()) {
+        const QString marker = cursor.selectedText();
+        const QString raw = rawTitles.value(marker);
+        if (raw.isEmpty()) {
+            continue;
+        }
+        const QString href = QStringLiteral("p3link://note/") + marker;
+        targets->insert(href, raw.trimmed());
+        QTextCharFormat format = cursor.charFormat();
+        format.setAnchor(true);
+        format.setAnchorHref(href);
+        format.setForeground(QColor(0x1D, 0x4E, 0xD8));
+        format.setFontUnderline(true);
+        format.setFontWeight(QFont::DemiBold);
+        cursor.insertText(QStringLiteral("[[") + raw + QStringLiteral("]]"), format);
     }
 }
 
@@ -183,9 +266,11 @@ NoteEditorPanel::NoteEditorPanel(QWidget *parent)
     auto *titleBlock = new QVBoxLayout;
     titleBlock->setSpacing(4);
     auto *title = new QLabel(QStringLiteral("Markdown 编辑与预览"), this);
+    title->setTextFormat(Qt::PlainText);
     title->setObjectName(QStringLiteral("panelTitle"));
     auto *subtitle = new QLabel(
-        QStringLiteral("接收笔记正文 · 编辑原文 · 手动同步预览"), this);
+        QStringLiteral("编辑原文 · 手动刷新预览"), this);
+    subtitle->setTextFormat(Qt::PlainText);
     subtitle->setObjectName(QStringLiteral("panelSubtitle"));
     titleBlock->addWidget(title);
     titleBlock->addWidget(subtitle);
@@ -195,6 +280,12 @@ NoteEditorPanel::NoteEditorPanel(QWidget *parent)
     m_statusLabel->setProperty("state", QStringLiteral("idle"));
     m_statusLabel->setAlignment(Qt::AlignCenter);
     m_statusLabel->setMinimumWidth(88);
+
+    auto *importButton = new QPushButton(QStringLiteral("导入附件"), this);
+    importButton->setObjectName(QStringLiteral("importAttachmentButton"));
+    importButton->setCursor(Qt::PointingHandCursor);
+    importButton->setToolTip(QStringLiteral("将本地图片或 PDF 复制到库中，并在光标处插入链接"));
+    connect(importButton, &QPushButton::clicked, this, &NoteEditorPanel::importAttachmentRequested);
 
     m_refreshButton = new QPushButton(QStringLiteral("刷新预览"), this);
     m_refreshButton->setObjectName(QStringLiteral("refreshPreviewButton"));
@@ -207,6 +298,7 @@ NoteEditorPanel::NoteEditorPanel(QWidget *parent)
     header->addLayout(titleBlock);
     header->addStretch(1);
     header->addWidget(m_statusLabel, 0, Qt::AlignVCenter);
+    header->addWidget(importButton, 0, Qt::AlignVCenter);
     header->addWidget(m_refreshButton, 0, Qt::AlignVCenter);
     root->addLayout(header);
 
@@ -241,7 +333,7 @@ NoteEditorPanel::NoteEditorPanel(QWidget *parent)
     previewLayout->setSpacing(8);
     auto *previewCaption = new QLabel(QStringLiteral("MARKDOWN 预览"), previewCard);
     previewCaption->setProperty("role", QStringLiteral("cardCaption"));
-    m_preview = new QTextBrowser(previewCard);
+    m_preview = new NotePreview(previewCard);
     m_preview->setObjectName(QStringLiteral("markdownPreview"));
     m_preview->setAccessibleName(QStringLiteral("Markdown 渲染预览区"));
     m_preview->setOpenLinks(false);
@@ -265,7 +357,7 @@ NoteEditorPanel::NoteEditorPanel(QWidget *parent)
     root->addWidget(m_splitter, 1);
 
     auto *hint = new QLabel(
-        QStringLiteral("预览只依据当前编辑器正文；修改原文后点击“刷新预览”才会同步。"),
+        QStringLiteral("编辑后请保存笔记。刷新预览后，点击双链或附件即可打开。"),
         this);
     hint->setObjectName(QStringLiteral("panelHint"));
     root->addWidget(hint);
@@ -293,6 +385,20 @@ bool NoteEditorPanel::isPreviewPending() const
         && (!m_previewValid || m_editor->toPlainText() != m_renderedMarkdown);
 }
 
+void NoteEditorPanel::insertAttachment(const QString &relativePath)
+{
+    if (!p3::isAttachmentPath(relativePath)) {
+        return;
+    }
+    auto cursor = m_editor->textCursor();
+    cursor.clearSelection();
+    cursor.beginEditBlock();
+    cursor.insertText(QStringLiteral("[附件](%1)").arg(relativePath));
+    cursor.endEditBlock();
+    m_editor->setTextCursor(cursor);
+    m_editor->setFocus();
+}
+
 void NoteEditorPanel::setMarkdown(const QString &markdown)
 {
     m_loadedDocument = true;
@@ -315,8 +421,8 @@ void NoteEditorPanel::refreshPreview()
     const QString source = m_editor->toPlainText();
     m_loadedDocument = true;
 
-    m_preview->document()->setMarkdown(source, QTextDocument::MarkdownDialectGitHub);
-    decoratePreviewLinks(m_preview->document(), &m_linkTargets);
+    renderMarkdown(m_preview->document(), source, &m_linkTargets);
+    highlightAttachments(m_preview->document());
     m_preview->moveCursor(QTextCursor::Start);
     m_preview->verticalScrollBar()->setValue(0);
 
@@ -328,7 +434,12 @@ void NoteEditorPanel::refreshPreview()
 
 void NoteEditorPanel::handlePreviewLink(const QUrl &url)
 {
-    const auto it = m_linkTargets.constFind(url.toString());
+    const QString target = url.toString(QUrl::FullyEncoded);
+    if (p3::isAttachmentPath(target)) {
+        emit attachmentActivated(target);
+        return;
+    }
+    const auto it = m_linkTargets.constFind(target);
     if (it != m_linkTargets.cend()) {
         // 用局部副本发射：槽函数可能立即刷新预览并清空 m_linkTargets。
         const QString title = it.value();

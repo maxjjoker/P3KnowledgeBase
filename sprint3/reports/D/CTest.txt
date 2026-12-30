@@ -1,0 +1,10 @@
+    Start 1: S1-04-FileNoteStore
+1/4 Test #1: S1-04-FileNoteStore ..............   Passed    0.08 sec
+    Start 2: S1-04-Fixtures
+2/4 Test #2: S1-04-Fixtures ...................   Passed    0.04 sec
+    Start 3: S2-04-SearchIndex
+3/4 Test #3: S2-04-SearchIndex ................   Passed    0.07 sec
+    Start 4: S3-04-06-Attachments
+4/4 Test #4: S3-04-06-Attachments .............   Passed    0.30 sec
+100% tests passed out of 4
+Total Test time (real) =   0.50 sec
